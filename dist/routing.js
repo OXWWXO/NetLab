@@ -83,7 +83,7 @@ export function mountRouting(root,{protocol='rip'}={}){
   const ac=new AbortController(), listen=(el,type,fn)=>el.addEventListener(type,fn,{signal:ac.signal});
   root.innerHTML=`<section class="nl-route" aria-label="${name} 路由实验">
     <div class="nr-scene">
-      <div><span class="nr-eyebrow">ROUTING EXPERIMENT</span><h2 data-el="question"></h2></div>
+      <div><h2 data-el="question"></h2></div>
       <label class="nr-field">实验场景<select data-el="scene">${Object.entries(scenarios).map(([k,v])=>opt(k,v.name,scene)).join('')}</select></label>
     </div>
     <div class="nr-workbench">
@@ -91,8 +91,7 @@ export function mountRouting(root,{protocol='rip'}={}){
         <div class="nr-head"><div><span class="nr-kicker">TOPOLOGY</span><h3>拓扑画布</h3></div><span class="nr-count" data-el="count"></span></div>
         <div class="nr-graph-wrap">
           <svg data-el="map" class="nr-map" viewBox="0 0 640 306" role="group" aria-label="交互拓扑图，路由器可拖动，聚焦后用方向键移动；点选路由器查看路由表。">
-            <defs><pattern id="${uid}-grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1.05" fill="#7192aa" opacity=".29"/></pattern></defs>
-            <rect width="640" height="306" fill="url(#${uid}-grid)"/>
+            <defs><linearGradient id="${uid}-sheen" x2="0" y2="1"><stop stop-color="white" stop-opacity=".22"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient></defs>
             <g data-el="drawing"></g>
           </svg>
           <div class="nr-map-foot"><div class="nr-legend"><span><i></i>链路</span><span><i class="nr-lg-route"></i>转发路径</span><span><i class="nr-lg-msg"></i>协议事件</span><span><i class="nr-lg-down"></i>断开</span></div><span>拖动节点 · 点选链路</span></div>
@@ -156,6 +155,13 @@ export function mountRouting(root,{protocol='rip'}={}){
       const onPath=pathL.has(l.id), active=activeL.has(l.id);
       const tone=!up?'down':onPath?'path':active?'event':'normal';
       const both=up&&onPath&&active;
+      // A transient loop can traverse the same link in both directions.
+      const arrows = !up || !onPath || Math.hypot(b.x-a.x,b.y-a.y)<120 ? "" : route.edges.map((id,i)=>{
+        if(id!==l.id) return "";
+        const [from,to]=route.nodes[i]===l.a?[a,b]:[b,a];
+        const angle=Math.atan2(to.y-from.y,to.x-from.x)*180/Math.PI;
+        return `<path class="nr-arrow" transform="translate(${midX} ${midY}) rotate(${angle})" d="M19 -6 30 0 19 6Z"/>`;
+      }).join("");
       const cls='nr-edge nr-edge-'+tone+(both?' nr-path-event':'')+(l.id===linkPick?' nr-picked':'');
       const context=(!up?'断开':'正常')+(up&&onPath?'，当前转发路径':'')+(active?'，本步协议事件':'');
       return `<g class="${cls}" data-link="${esc(l.id)}" role="button" tabindex="0" aria-label="${esc(l.a)} 到 ${esc(l.b)} 链路，OSPF 代价 ${l.cost}，${context}">
@@ -163,6 +169,7 @@ export function mountRouting(root,{protocol='rip'}={}){
         <line class="nr-edge-hit" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>
         ${both?`<line class="nr-edge-event-underlay" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`:''}
         <line class="nr-edge-line" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>
+        ${arrows}
         <rect class="nr-edge-label-box" x="${midX-12}" y="${midY-10}" width="24" height="20" rx="6"/>
         <text x="${midX}" y="${midY+0.5}" class="nr-edge-label">${up?esc(l.cost):'×'}</text></g>`;
     }).join('');
@@ -171,9 +178,12 @@ export function mountRouting(root,{protocol='rip'}={}){
       return `<g data-node="${esc(n.id)}" class="nr-node ${isFrom?'nr-source':''} ${isDest?'nr-dest':''} ${act?'nr-active-node':''}" transform="translate(${n.x} ${n.y})" role="button" tabindex="0" aria-label="路由器 ${esc(n.id)}，选择以查看路由表，方向键可移动">
         <title>路由器 ${esc(n.id)} · 拖动布局，点击查看路由表</title>
         <rect class="nr-node-touch" x="-32" y="-29" width="64" height="59" rx="16"/>
-        <rect class="nr-node-outline" x="-24" y="-21" width="48" height="42" rx="11"/>
-        <path class="nr-router-icon" d="M-11 -9h8l-2.5-2.5M11 -4H3l2.5 2.5M-11 -4h5M11 -9H6" />
-        <text class="nr-node-id" y="12">${esc(n.id)}</text>
+        <ellipse class="nr-halo" rx="35" ry="28"/>
+        <path class="nr-node-outline" d="M-26 -10a26 12 0 0 1 52 0V9a26 12 0 0 1-52 0Z"/>
+        <ellipse class="nr-cap" cy="-10" rx="26" ry="12"/>
+        <ellipse cy="-10" rx="25" ry="11" fill="url(#${uid}-sheen)"/>
+        <path class="nr-router-icon" d="M-15 -10h10l-3 -2m3 2-3 2M15 -10H5l3 -2m-3 2 3 2M0 -12v-6l-3 2m3 -2 3 2M0 -8v6l-3 -2m3 2 3 -2"/>
+        <text class="nr-node-id" y="16">${esc(n.id)}</text>
         ${isFrom||isDest?`<text class="nr-node-role" y="37">${isFrom&&isDest?'本机':isFrom?'观察点':'目的地'}</text>`:''}</g>`;
     }).join('');
     el.drawing.innerHTML=lines+nodes;
@@ -209,9 +219,19 @@ export function mountRouting(root,{protocol='rip'}={}){
   }
   function renderRows(f,route){
     const rows=(f.table||[]).filter(r=>r.router===source);
-    el.rows.innerHTML=rows.map(r=>`<tr class="${r.destination===target?'nr-current-row':''}"><td><button type="button" data-dest="${esc(r.destination)}" aria-pressed="${r.destination===target}" aria-label="查看到路由器 ${esc(r.destination)} 的路径">${esc(r.destination)}</button></td><td>${esc(r.nextHop||'—')}</td><td title="${esc(r.status)}">${esc(r.cost)}</td></tr>`).join('');
+    el.rows.innerHTML=rows.map(r=>`<tr class="${r.destination===target?'nr-current-row':''}"><td><button type="button" data-dest="${esc(r.destination)}" data-source="${r.destination===source}" aria-pressed="${r.destination===target}" aria-label="查看到路由器 ${esc(r.destination)} 的路径">${esc(r.destination)}</button></td><td>${esc(r.nextHop||'—')}</td><td title="${esc(r.status)}">${esc(r.cost)}</td></tr>`).join('');
     el.pathHeading.textContent='从 '+source+' 到 '+target;
-    el.path.textContent=route.text;el.path.classList.toggle('nr-no-route',!route.ok);
+    el.path.textContent=route.text;
+    if(route.ok && route.nodes.length>1){
+      el.path.replaceChildren();
+      route.nodes.forEach((id,i)=>{
+        const hop=document.createElement("span");
+        hop.textContent=id;
+        if(i) el.path.append(" → ");
+        el.path.append(hop);
+      });
+    }
+    el.path.classList.toggle('nr-no-route',!route.ok);
   }
   function renderJournal(){
     if(!el.journal.parentElement.open)return;
@@ -224,6 +244,7 @@ export function mountRouting(root,{protocol='rip'}={}){
     el.play.innerHTML=icon(timer===null?'play':'pause')+(timer!==null?'暂停':pos===frames.length-1?'重播':'播放');
     el.prev.disabled=pos===0;el.next.disabled=pos>=frames.length-1;el.rewind.disabled=pos===0&&timer===null;
     el.slider.max=String(frames.length-1);el.slider.value=String(pos);
+    el.slider.style.setProperty("--progress",100*pos/Math.max(1,frames.length-1)+"%");
     el.position.textContent=(pos+1)+' / '+frames.length;
     el.tick.textContent='T+'+f.time;
     el.eventTitle.textContent=f.title;el.eventDetail.textContent=f.detail;

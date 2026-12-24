@@ -89,6 +89,18 @@ export function createNavigator(ports) {
   return {open,close(){serial++;cleanup();activeKey=null;}};
 }
 
+function drawSignal(svg, index) {
+  const lines = [];
+  for (let i = 0; i < 24; i++) {
+    const y = 24 + i * 2.6;
+    const crest = 20 + i * 1.3 + index * 3;
+    const path = 'M0 '+y+' C120 '+y+',125 '+(110-i*4)+',180 54 S270 '+(crest-46)+',320 54 Q365 102,400 '+y;
+    const bright = i % 6 === 0;
+    lines.push('<path d="'+path+'" fill="none" stroke="'+(bright?'#75ffd1':'#5d9bff')+'" opacity="'+(bright?0.85:0.48)+'"/>');
+  }
+  svg.innerHTML = lines.join('');
+}
+
 function init() {
   const $ = id => document.getElementById(id);
   const host = $('nl-lab'), guide = $('nl-guide'), links = [...document.querySelectorAll('[data-lab]')];
@@ -97,6 +109,9 @@ function init() {
     host, load:loadLab, log:err=>console.error('[NetLab]',err),
     start(key,lab) {
       current = key;
+      const index = Object.keys(LABS).indexOf(key);
+      $('nl-number').textContent = 'LAB ' + String(index + 1).padStart(2, '0');
+      drawSignal($('nl-signal'), index);
       document.title = lab.title+' · NetLab';
       for (const [id,val] of Object.entries({'nl-domain':lab.domain,'nl-layer':lab.layer,'nl-title':lab.title,'nl-desc':lab.desc,'nl-metric-label':lab.metricLabel,'nl-metric':lab.metric})) $(id).textContent = val;
       links.forEach(a=>{ if(a.dataset.lab===key)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current'); });

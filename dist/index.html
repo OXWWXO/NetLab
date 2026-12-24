@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0b1321">
+  <meta name="theme-color" content="#090d14">
   <meta name="description" content="NetLab 计算机网络交互实验室：拖动拓扑、切断链路，逐步观察 RIP、OSPF、TCP、数据包转发、CIDR 子网与最长前缀匹配。">
   <title>NetLab · 交互式计算机网络实验室</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%230e2828'/%3E%3Cpath d='M9 28V12l22 16V12' stroke='%235ce7c3' fill='none' stroke-width='3'/%3E%3Cg fill='%235ce7c3'%3E%3Ccircle cx='9' cy='12' r='3'/%3E%3Ccircle cx='31' cy='28' r='3'/%3E%3C/g%3E%3C/svg%3E">
@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="./packets.css">
   <link rel="stylesheet" href="./subnet.css">
   <link rel="stylesheet" href="./lpm.css">
+  <link rel="stylesheet" href="./workbench.css">
 </head>
 <body>
   <svg class="nl-icon-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -32,9 +33,9 @@
     <div class="nl-bar-in">
       <a class="nl-brand" href="#rip" aria-label="NetLab 首页：RIP 实验">
         <svg class="nl-logo" viewBox="0 0 40 40" aria-hidden="true">
-          <rect x="1" y="1" width="38" height="38" rx="10" fill="#132e32" stroke="#285154"/>
-          <path d="M10 28V12l20 16V12" fill="none" stroke="#68edc8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="10" cy="12" r="3" fill="#68edc8"/><circle cx="30" cy="28" r="3" fill="#68edc8"/>
+          <rect x="1" y="1" width="38" height="38" rx="10" fill="#70f5ca" stroke="#70f5ca"/>
+          <path d="M10 28V12l20 16V12" fill="none" stroke="#062c27" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="10" cy="12" r="3" fill="#062c27"/><circle cx="30" cy="28" r="3" fill="#062c27"/>
         </svg>
         <span class="nl-brand-word">Net<span>Lab</span></span>
       </a>
@@ -63,10 +64,11 @@
 
     <main class="nl-main" id="nl-main" tabindex="-1">
       <div class="nl-lab-intro">
-        <div><div class="nl-eyebrow"><span id="nl-domain">路由协议</span><span class="nl-eyebrow-dot">/</span><span id="nl-layer">网络层</span></div>
+        <div><div class="nl-eyebrow"><span id="nl-number"></span><span id="nl-domain">路由协议</span><span class="nl-eyebrow-dot">/</span><span id="nl-layer">网络层</span></div>
           <h1 id="nl-title">RIP 距离向量</h1>
           <p id="nl-desc">路由器只与邻居交换距离向量。观察多轮交换后，去往每个目的地的下一跳如何确定。</p>
         </div>
+        <svg aria-hidden="true" class="nl-signal" viewBox="0 0 400 108" id="nl-signal"></svg>
         <dl class="nl-metric"><dt id="nl-metric-label">路径度量</dt><dd id="nl-metric">跳数</dd></dl>
       </div>
       <div id="nl-lab" aria-busy="true"><p class="nl-loading">正在准备实验…</p></div>
