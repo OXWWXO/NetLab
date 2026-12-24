@@ -1,17 +1,21 @@
 // One clock drives both the event index and the interpolation within an event.
 // Manual steps run once. Pausing or changing speed preserves the fractional position.
-export function createReplay({speed, button, last, show, replayLabel='重播'}) {
+export function createReplay({speed, button, last, show, replayLabel='重播',onState}) {
   let index=0, fraction=0, playing=false, frame=0, previous=0, draw
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
   function label(){
-    button.textContent=playing?'暂停':index===last()?replayLabel:'播放'
+    button.textContent=playing?'暂停':index===last() && fraction===1?replayLabel:'播放'
     button.setAttribute('aria-pressed',String(playing))
+    onState?.(playing)
   }
   function enter(i){
     index=i
     fraction=0
-    if(index===last()) playing=false
     draw=show(index)
+    if(index===last() && (!draw || reduced.matches)){
+      playing=false
+      fraction=1
+    }
     draw?.(reduced.matches?1:0)
     label()
   }
@@ -20,7 +24,11 @@ export function createReplay({speed, button, last, show, replayLabel='重播'}) 
     previous=now
     fraction=Math.min(1,fraction+delta/Number(speed.value))
     draw?.(reduced.matches?1:fraction)
-    if(fraction===1 && playing) enter(index+1)
+    if(fraction===1 && index===last() && !playing) label()
+    if(fraction===1 && playing){
+      if(index===last()){playing=false;label()}
+      else enter(index+1)
+    }
     if(playing || (fraction<1 && draw && !reduced.matches)) frame=requestAnimationFrame(tick)
   }
   function stop(){
@@ -41,7 +49,7 @@ export function createReplay({speed, button, last, show, replayLabel='重播'}) 
     if(playing){stop();label();return}
     stop()
     playing=true
-    if(index===last()) enter(0)
+    if(index===last() && fraction===1) enter(0)
     else if(fraction===1) enter(index+1)
     label()
     run()

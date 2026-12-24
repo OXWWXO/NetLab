@@ -118,10 +118,10 @@ export function simulateRip(topology, options = {}) {
   const planned = safeRound(options.failureRound);
   let pending = Boolean(fault), round = 1, cycles = 0, table = initial(ids,links);
   const frames = [];
-  function snap(phase,title,detail,activeLinks=[],activeNodes=[],done=false,changes=[]) {
+  function snap(phase,title,detail,activeLinks=[],activeNodes=[],done=false,changes=[],messages=[]) {
     frames.push({time:frames.length, round:phase === 'initial' ? 0 : round,
       phase,title,detail,table:rowsOf(ids,table),activeLinks:[...activeLinks],activeNodes:[...activeNodes],
-      linkStates:Object.fromEntries(links.map(l => [l.id,l.up])),changes,done});
+      linkStates:Object.fromEntries(links.map(l => [l.id,l.up])),changes,done,messages});
   }
   snap('initial','初始化 · 只认识直连邻居',
     '每台路由器到自身为 0，直连邻居为 1 跳，未知目的地记为 16（不可达）。RIP 以跳数计，不采用图上的 OSPF 链路权值。'+
@@ -146,6 +146,11 @@ export function simulateRip(topology, options = {}) {
     table = exchange(ids,links,before,poison);
     const changes = changed(before,table,ids);
     const active = links.filter(l => l.up);
+    // Keep the vector as sent, before the receiver adds its own hop.
+    const messages = active.flatMap(({id,a,b})=>[[a,b],[b,a]].map(([from,to])=>({
+      link:id, from, to,
+      vector:Object.fromEntries(ids.map(d=>[d,advertised(from,to,d,before,poison)]))
+    })));
     const participants = [...new Set(active.flatMap(l => [l.a,l.b]))].sort(order);
     if (!changes.length) {
       const waitForFault = pending;
@@ -154,14 +159,14 @@ export function simulateRip(topology, options = {}) {
         '相邻路由器交换上一轮的距离向量后，各表项和下一跳都没有改变。'+
         (waitForFault ? '下一步将在第 '+(planned ?? (round+1))+' 轮交换前注入断链。' :
          '距离 16 表示不可达。回看前一轮可比较变化；此处的轮次不是实际 RIP 定时器。'),
-        active.map(l=>l.id),participants,!waitForFault);
+        active.map(l=>l.id),participants,!waitForFault,[],messages);
       if (!waitForFault) return frames;
       round = planned ?? round+1;
       continue;
     }
     snap('exchange','第 '+round+' 轮 · 交换距离向量',
       '每台路由器只看邻居上一轮的通告：候选距离 = 邻居距离 + 1，达到 16 即不可达。'+changeText(changes),
-      active.map(l=>l.id),participants,false,changes);
+      active.map(l=>l.id),participants,false,changes,messages);
     round++;
   }
   snap('limit','达到演示轮数上限','本次轨迹超过 '+guard+' 轮，已停止演示；不能据此判定拓扑已经收敛。',[],[],true);

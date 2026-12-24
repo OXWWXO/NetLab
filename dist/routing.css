@@ -173,3 +173,37 @@
   .nl-route .nr-graph-wrap svg .nr-edge-label{font-size:18px}
   .nl-route .nr-graph-wrap svg .nr-node-role{font-size:17px;transform:translateY(3px)}
 }
+
+/* Keep control traffic above the links and below draggable router artwork. */
+.nr-flight,.nr-arrival {pointer-events:none}
+.nr-lane {fill:none;stroke:#6ab4ff;stroke-opacity:.55;stroke-dasharray:3 5}
+.nr-message {fill:#91cfff;filter:drop-shadow(0 0 5px #3596ff88)}
+.nr-message rect {stroke:#d9efff;stroke-width:1}
+.nr-message text {fill:#102445;font:700 12px var(--nr-mono)}
+.nr-arrival {fill:none;stroke:#81c9ff;stroke-width:2}
+.nr-exchange {background:linear-gradient(105deg,#13283e,#111c2b);padding:9px 16px;border-bottom:1px solid var(--nr-line)}
+.nr-exchange>div,.nr-trend>div:first-child {display:flex;justify-content:space-between;align-items:center;gap:4px 12px;flex-wrap:wrap}
+.nr-exchange strong,.nr-trend strong {color:#8ac7ff;font-size:.86rem}
+.nr-exchange strong::before {content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:8px;box-shadow:0 0 9px currentColor}
+.nr-exchange [data-state=stable] {color:var(--nr-mint)}
+.nr-exchange [data-state=failure],.nr-exchange [data-state=limit] {color:#ffa49b}
+.nr-exchange span,.nr-exchange p,.nr-trend {font-size:.81rem;color:#bdd0e4}
+.nl-route .nr-exchange p {margin-top:3px;overflow-wrap:anywhere}
+.nr-trend {margin:0 14px 12px}
+.nl-route .nr-bars {display:flex;gap:3px;overflow:auto;margin-top:5px}
+.nl-route .nr-bars button {padding:3px;min-height:36px;min-width:15px;flex:1;display:flex;align-items:flex-end;border-radius:4px;border:1px solid transparent;background:#192535}
+.nl-route .nr-bars button[aria-current] {border-color:#73d8ba;background:#1c3939}
+.nl-route .nr-bars button:focus-visible {outline-offset:-2px}
+.nr-bars i {width:100%;border-radius:2px;background:#73baff}
+.nr-bars [aria-current] i {background:var(--nr-mint)}
+.nr-bars .nr-broken i {background:#ff9c96}
+.nr-bars .nr-pending i {background:#506076}
+.nl-route .nr-inspect .nr-updated td:first-child {box-shadow:inset 3px 0 #79baff}
+.nl-route .nr-inspect .nr-updated td:not(:first-child) {color:#9bd5ff;font-weight:700}
+.nr-old {color:#a4b6cb;font-weight:400}
+@media(max-width:555px){
+  .nr-message rect {x:-14px;y:-11px;width:28px;height:22px}
+  .nr-message text {font-size:16px;transform:translateY(1px)}
+  .nr-exchange {padding:8px 10px}
+  .nr-exchange span,.nr-exchange p {font-size:.76rem}
+}

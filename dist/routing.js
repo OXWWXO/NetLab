@@ -1,3 +1,4 @@
+import {createReplay} from './replay.js';
 import { simulateRip } from './rip.js';
 import { simulateOspf } from './ospf.js';
 
@@ -78,7 +79,7 @@ export function mountRouting(root,{protocol='rip'}={}){
   let top=saved?.top?clone(saved.top):makeTopology(scene);
   let source=saved?.source||scenarios[scene].start, target=saved?.target||scenarios[scene].target;
   let linkPick='', nodePick=source, poison=saved?.poison??true, custom=saved?.custom||false;
-  let planned='', candidate='', frames=[], pos=0, timer=null, drag=null, ignoreClick=false, alive=true, delay=950;
+  let planned='', candidate='', frames=[], pos=0, drag=null, ignoreClick=false, alive=true;
   let joinA=top.nodes[0]?.id,joinB=top.nodes[1]?.id;
   const ac=new AbortController(), listen=(el,type,fn)=>el.addEventListener(type,fn,{signal:ac.signal});
   root.innerHTML=`<section class="nl-route" aria-label="${name} 路由实验">
@@ -94,7 +95,11 @@ export function mountRouting(root,{protocol='rip'}={}){
             <defs><linearGradient id="${uid}-sheen" x2="0" y2="1"><stop stop-color="white" stop-opacity=".22"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient></defs>
             <g data-el="drawing"></g>
           </svg>
-          <div class="nr-map-foot"><div class="nr-legend"><span><i></i>链路</span><span><i class="nr-lg-route"></i>转发路径</span><span><i class="nr-lg-msg"></i>协议事件</span><span><i class="nr-lg-down"></i>断开</span></div><span>拖动节点 · 点选链路</span></div>
+          <div class="nr-map-foot"><div class="nr-legend"><span><i></i>链路</span><span><i class="nr-lg-route"></i>转发路径</span><span><i class="nr-lg-msg"></i>${isRip?'距离向量':'LSA 泛洪'}</span><span><i class="nr-lg-down"></i>断开</span></div><span>拖动节点 · 点选链路</span></div>
+        </div>
+        <div class="nr-exchange">
+          <div><strong data-el="phase"></strong><span data-el="volume"></span></div>
+          <p data-el="sample"></p>
         </div>
         <div class="nr-transport">
           <div class="nr-controls">
@@ -102,7 +107,7 @@ export function mountRouting(root,{protocol='rip'}={}){
             <button type="button" data-el="prev" title="上一步" aria-label="上一步">${icon('back')}</button>
             <button type="button" data-el="next" title="下一步" aria-label="下一步">${icon('next')}<span>单步</span></button>
             <button type="button" data-el="rewind" title="回到第一步" aria-label="回到第一步">${icon('restart')}</button>
-            <label class="nr-speed"><span class="nr-sr">播放速度</span><select data-el="speed"><option value="1600">0.6×</option><option value="950" selected>1×</option><option value="490">2×</option><option value="240">4×</option></select></label>
+            <label class="nr-speed"><span class="nr-sr">播放速度</span><select data-el="speed"><option value="3000">0.5×</option><option value="1500" selected>1×</option><option value="750">2×</option><option value="375">4×</option></select></label>
           </div>
           <div class="nr-slider"><label for="${uid}-timeline">事件进度</label><input id="${uid}-timeline" data-el="slider" type="range" min="0" step="1" value="0"><output data-el="position"></output></div>
           <div class="nr-event"><span data-el="tick" class="nr-tick"></span><div><h4 data-el="eventTitle"></h4><p data-el="eventDetail"></p></div></div>
@@ -113,6 +118,10 @@ export function mountRouting(root,{protocol='rip'}={}){
         <p class="nr-aside-intro">选择目的地，检查此刻的下一跳。</p>
         <div class="nr-table-wrap"><table><thead><tr><th>目的地</th><th>下一跳</th><th>${isRip?'跳数':'代价'}</th></tr></thead><tbody data-el="rows"></tbody></table></div>
         <div class="nr-path"><span class="nr-kicker">FORWARDING PATH</span><div class="nr-path-label"><strong data-el="pathHeading"></strong></div><p data-el="path"></p></div>
+        <div class="nr-trend">
+          <div>全网路由表变化 <strong data-el="delta"></strong></div>
+          <div class="nr-bars" data-el="bars" aria-label="按步骤查看全网路由表变化"></div>
+        </div>
         <div class="nr-explain"><strong>${isRip?'RIP 如何选路':'OSPF 如何选路'}</strong><p>${isRip?'RIP 与直连邻居交换距离向量，每段链路计 1 跳。16 表示不可达，图中链路代价不参与计算。':'路由器泛洪链路状态通告，按当前链路状态数据库运行 SPF，选择总代价最小的路径，而非跳数最少的路径。'}</p></div>
       </section>
     </div>
@@ -143,7 +152,119 @@ export function mountRouting(root,{protocol='rip'}={}){
   const suggestFault=()=>top.links.find(l=>l.id===scenarios[scene].fault[proto]&&l.up)?.id||top.links.find(l=>l.up)?.id||'';
   const notice=msg=>{el.notice.textContent=msg||''};
   const frame=()=>frames[pos];
-  const stop=()=>{if(timer!==null){clearInterval(timer);timer=null}};
+  const arrival=.62;
+  let progress=1, updateMotion=()=>{};
+  const inTransit=()=>progress<arrival && frame().messages.length>0;
+  const replay=createReplay({speed:el.speed,button:el.play,last:()=>frames.length-1,show:showStep,
+    onState(playing){
+      el.play.insertAdjacentHTML('afterbegin',icon(playing?'pause':'play'));
+      el.rewind.disabled=pos===0&&!playing;
+    }
+  });
+  // Multiple LSAs sent over the same directed link share a single glyph.
+  function messageLayer(f,all){
+    const lanes=new Map();
+    for(const m of f.messages){
+      const key=m.link+':'+m.from;
+      if(!lanes.has(key))lanes.set(key,[]);
+      lanes.get(key).push(m);
+    }
+    return [...lanes.values()].map(batch=>{
+      const m=batch[0],a=all.get(m.from),b=all.get(m.to);
+      const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+      if(len<55)return '';
+      const nx=dx/len,ny=dy/len;
+      const offset=Math.min(48,len*.32);
+      const cx=(a.x+b.x)/2-ny*offset,cy=(a.y+b.y)/2+nx*offset;
+      const d=`M${a.x} ${a.y} Q${cx} ${cy} ${b.x} ${b.y}`;
+      const value=isRip?m.vector[target]:batch.length===1?m.origin:'×'+batch.length;
+      const angle=Math.atan2(dy,dx)*180/Math.PI;
+      const arrow=`<path transform="rotate(${angle})" d="M15 -5 23 0 15 5Z"/>`;
+      return `<g class="nr-flight" data-from="${esc(m.from)}" data-to="${esc(m.to)}">
+        <path d="${d}" class="nr-lane"/>
+        <g class="nr-message">${arrow}<rect x="-11" y="-9" width="22" height="18" rx="5"/>
+          <text text-anchor="middle" y="4">${esc(value)}</text>
+        </g>
+      </g>`;
+    }).join('');
+  }
+  function prepareMotion(){
+    const flights=Array.from(el.drawing.querySelectorAll('.nr-flight'),g=>{
+      const path=g.firstElementChild, token=g.lastElementChild, length=path.getTotalLength();
+      return t=>{
+        const p=path.getPointAtLength(length*(.09+.82*t));
+        token.setAttribute('transform',`translate(${p.x} ${p.y})`);
+      };
+    });
+    const rings=el.drawing.querySelectorAll('.nr-arrival');
+    updateMotion=t=>{
+      for(const fly of flights)fly(Math.min(1,t/arrival));
+      const pulse=bounded((t-arrival)/(1-arrival),0,1);
+      for(const ring of rings){
+        ring.setAttribute('r',String(24+18*pulse));
+        ring.style.opacity=String(1-pulse);
+      }
+    };
+    updateMotion(progress);
+  }
+  function packetSummary(f){
+    if(!f.messages.length)return f.phase==='failure'?'仅断链两端立即感知':
+      f.phase==='converged'?'泛洪队列已清空':isRip?'直连邻居 1 跳，其余未知记为 16':'每台路由器生成自己的 LSA';
+    const selected=f.messages.filter(m=>m.link===linkPick);
+    const list=selected.length?selected:f.messages.filter(m=>m.link===f.messages[0].link);
+    const directions=[...new Set(list.map(m=>m.from))].map(from=>{
+      const batch=list.filter(m=>m.from===from),m=batch[0];
+      const data=isRip?m.vector[target]:batch.map(item=>item.origin+' v'+item.seq).join('、');
+      return `${from} → ${m.to}：${data}`;
+    });
+    return (selected.length?'':'活跃链路示例 · ')+(isRip?'通告到 '+target+' 的跳数 · ':'LSA 来源与版本 · ')+directions.join('　');
+  }
+  function renderSummary(f){
+    const stable=['converged','stable-before-failure'].includes(f.phase);
+    const sending=inTransit();
+    el.phase.dataset.state=sending?'sending':stable?'stable':f.phase;
+    el.phase.textContent=sending?(isRip?'交换距离向量':'LSA 泛洪'):
+      stable?'已收敛':f.phase==='initial'?'初始化':f.phase==='failure'?'链路中断':
+      f.phase==='limit'?'达到上限':isRip?'更新路由表':f.installed?'重新计算 SPF':'丢弃重复通告';
+    const sent=f.messages.length;
+    el.volume.textContent=(isRip?'第 '+f.round+' 轮':'第 '+f.time+' 步')+
+      (sent?' · '+sent+(isRip?' 份向量':' 份 LSA'):'')+
+      (!isRip&&sent&&!sending?' · 安装 '+f.installed+' 份':'');
+    el.sample.textContent=packetSummary(f);
+    el.delta.textContent=sending?'等待接收':pos===0?'初始表项':f.updates.length+' 条变化';
+    const peak=Math.max(1,...frames.map(step=>step.updates.length));
+    el.bars.innerHTML=frames.map((step,i)=>{
+      const count=step.updates.length,hidden=i>pos||(i===pos&&sending);
+      const title='第 '+(i+1)+' 步 · '+(hidden?'待回放':count+' 条变化');
+      return `<button type="button" data-step="${i}" title="${title}" aria-label="${title}"
+        class="${hidden?'nr-pending':step.phase==='failure'?'nr-broken':''}" ${i===pos?'aria-current="step"':''}>
+        <i style="height:${hidden?3:3+Math.round(25*count/peak)}px"></i></button>`;
+    }).join('');
+  }
+  function visibleFrame(){
+    return inTransit()?frames[pos-1]:frame();
+  }
+  function renderState(){
+    const f=frame(),visible=visibleFrame(),route=traceRoute(top,visible,source,target,proto);
+    drawMap(f,route);
+    renderRows(visible,route);
+    renderSummary(f);
+    el.eventTitle.textContent=inTransit()?(isRip?'邻居正在交换上一轮的距离向量':'链路状态通告正在传播'):f.title;
+    el.eventDetail.textContent=inTransit()?(isRip?'蓝色数字表示到 '+target+' 的通告跳数。收到向量后，每台路由器加 1 跳，再比较候选路径。':'蓝色字母表示 LSA 的始发路由器，× 表示同方向发送的份数。收到新版本后才更新数据库并重算路径。'):f.detail;
+  }
+  function showStep(i){
+    pos=i;
+    progress=frame().messages.length?0:1;
+    render();
+    if(!frame().messages.length)return null;
+    return t=>{
+      const before=inTransit();
+      progress=t;
+      if(before!==inTransit())renderState();
+      else updateMotion(t);
+    };
+  }
+
   function drawMap(f,route){
     const all=new Map(top.nodes.map(n=>[n.id,n]));
     const activeL=new Set(f.activeLinks||[]),activeN=new Set(f.activeNodes||[]), pathL=new Set(route.edges);
@@ -173,11 +294,13 @@ export function mountRouting(root,{protocol='rip'}={}){
         <rect class="nr-edge-label-box" x="${midX-12}" y="${midY-10}" width="24" height="20" rx="6"/>
         <text x="${midX}" y="${midY+0.5}" class="nr-edge-label">${up?esc(l.cost):'×'}</text></g>`;
     }).join('');
+    const receivers=new Set(f.messages.map(m=>m.to));
     const nodes=top.nodes.map(n=>{
       const isFrom=n.id===source,isDest=n.id===target,act=activeN.has(n.id);
       return `<g data-node="${esc(n.id)}" class="nr-node ${isFrom?'nr-source':''} ${isDest?'nr-dest':''} ${act?'nr-active-node':''}" transform="translate(${n.x} ${n.y})" role="button" tabindex="0" aria-label="路由器 ${esc(n.id)}，选择以查看路由表，方向键可移动">
         <title>路由器 ${esc(n.id)} · 拖动布局，点击查看路由表</title>
         <rect class="nr-node-touch" x="-32" y="-29" width="64" height="59" rx="16"/>
+        ${!inTransit()&&receivers.has(n.id)?'<circle class="nr-arrival"/>':''}
         <ellipse class="nr-halo" rx="35" ry="28"/>
         <path class="nr-node-outline" d="M-26 -10a26 12 0 0 1 52 0V9a26 12 0 0 1-52 0Z"/>
         <ellipse class="nr-cap" cy="-10" rx="26" ry="12"/>
@@ -186,7 +309,8 @@ export function mountRouting(root,{protocol='rip'}={}){
         <text class="nr-node-id" y="16">${esc(n.id)}</text>
         ${isFrom||isDest?`<text class="nr-node-role" y="37">${isFrom&&isDest?'本机':isFrom?'观察点':'目的地'}</text>`:''}</g>`;
     }).join('');
-    el.drawing.innerHTML=lines+nodes;
+    el.drawing.innerHTML=lines+(inTransit()?messageLayer(f,all):'')+nodes;
+    prepareMotion();
   }
   function renderChoiceLists(){
     el.scene.value=scene;
@@ -219,7 +343,17 @@ export function mountRouting(root,{protocol='rip'}={}){
   }
   function renderRows(f,route){
     const rows=(f.table||[]).filter(r=>r.router===source);
-    el.rows.innerHTML=rows.map(r=>`<tr class="${r.destination===target?'nr-current-row':''}"><td><button type="button" data-dest="${esc(r.destination)}" data-source="${r.destination===source}" aria-pressed="${r.destination===target}" aria-label="查看到路由器 ${esc(r.destination)} 的路径">${esc(r.destination)}</button></td><td>${esc(r.nextHop||'—')}</td><td title="${esc(r.status)}">${esc(r.cost)}</td></tr>`).join('');
+    const changes=new Map((inTransit()?[]:f.updates).filter(r=>r.router===source).map(r=>[r.destination,r]));
+    el.rows.innerHTML=rows.map(r=>{
+      const prev=changes.get(r.destination);
+      const cell=key=>prev && prev[key]!==r[key]
+        ? `<small class="nr-old">${esc(prev[key])} → </small>${esc(r[key])}` : esc(r[key]);
+      const selected=r.destination===target;
+      return `<tr class="${prev?"nr-updated ":""}${selected?"nr-current-row":""}">
+        <td><button type="button" data-dest="${esc(r.destination)}" data-source="${r.destination===source}"
+          aria-pressed="${selected}" aria-label="查看到路由器 ${esc(r.destination)} 的路径">${esc(r.destination)}</button></td>
+        <td>${cell("nextHop")}</td><td title="${esc(r.status)}">${cell("cost")}</td></tr>`;
+    }).join('');
     el.pathHeading.textContent='从 '+source+' 到 '+target;
     el.path.textContent=route.text;
     if(route.ok && route.nodes.length>1){
@@ -239,29 +373,28 @@ export function mountRouting(root,{protocol='rip'}={}){
   }
   function render(){
     if(!alive||!frames.length)return;
-    const f=frame(),route=traceRoute(top,f,source,target,proto);
-    drawMap(f,route);renderRows(f,route);
-    el.play.innerHTML=icon(timer===null?'play':'pause')+(timer!==null?'暂停':pos===frames.length-1?'重播':'播放');
-    el.prev.disabled=pos===0;el.next.disabled=pos>=frames.length-1;el.rewind.disabled=pos===0&&timer===null;
+    const f=frame();
+    renderState();
+    el.prev.disabled=pos===0;el.next.disabled=pos>=frames.length-1;
     el.slider.max=String(frames.length-1);el.slider.value=String(pos);
     el.slider.style.setProperty("--progress",100*pos/Math.max(1,frames.length-1)+"%");
     el.position.textContent=(pos+1)+' / '+frames.length;
     el.tick.textContent='T+'+f.time;
-    el.eventTitle.textContent=f.title;el.eventDetail.textContent=f.detail;
     renderJournal();
   }
   function recompute({fault=false}={}){
-    stop();frames=simulate(top,{...(planned?{failureLinkId:planned}:{}),poisonReverse:poison});
+    replay.stop();frames=simulate(top,{...(planned?{failureLinkId:planned}:{}),poisonReverse:poison});
+    // Both simulators emit rows in the same router/destination order on every step.
+    frames.forEach((f,i)=>{
+      f.updates=i===0?[]:frames[i-1].table.filter((old,j)=>{
+        const row=f.table[j];
+        return old.cost!==row.cost||old.nextHop!==row.nextHop;
+      });
+    });
     pos=0;if(fault&&planned){const idx=frames.findIndex(f=>f.linkStates?.[planned]===false);if(idx>=0)pos=idx;}
-    renderChoiceLists();render();
+    renderChoiceLists();replay.jump(pos);
   }
-  function go(index){stop();pos=bounded(index,0,frames.length-1);render()}
-  function play(){
-    if(timer!==null){stop();render();return;}
-    if(pos===frames.length-1)pos=0;
-    timer=setInterval(()=>{if(!alive)return;pos=Math.min(pos+1,frames.length-1);if(pos>=frames.length-1)stop();render()},delay);
-    render();
-  }
+  const go=replay.jump;
   function edit(msg){custom=true;planned='';notice(msg);recompute()}
   function reset(k=scene){scene=k;top=makeTopology(k);source=scenarios[k].start;target=scenarios[k].target;
     candidate=scenarios[k].fault[proto];linkPick=candidate;nodePick=source;joinA=source;joinB=target;planned='';poison=true;custom=false;notice('');recompute()}
@@ -272,8 +405,11 @@ export function mountRouting(root,{protocol='rip'}={}){
   listen(el.reset,'click',()=>reset());listen(el.source,'change',()=>setSource(el.source.value));
   listen(el.rows,'click',e=>{const t=e.target.closest('[data-dest]');if(t){target=t.dataset.dest;render();el.rows.querySelector('[data-dest="'+target+'"]')?.focus({preventScroll:true})}});
   listen(el.prev,'click',()=>go(pos-1));listen(el.next,'click',()=>go(pos+1));
-  listen(el.play,'click',play);listen(el.rewind,'click',()=>go(0));listen(el.slider,'input',()=>go(Number(el.slider.value)));
-  listen(el.speed,'change',()=>{const running=timer!==null;stop();delay=Number(el.speed.value);if(running)play();else render()});
+  listen(el.play,'click',replay.toggle);listen(el.rewind,'click',()=>go(0));listen(el.slider,'input',()=>go(Number(el.slider.value)));
+  listen(el.bars,'click',e=>{
+    const button=e.target.closest('[data-step]');
+    if(button){go(Number(button.dataset.step));el.bars.querySelector('[aria-current]')?.focus({preventScroll:true})}
+  });
   listen(el.faultChoice,'change',()=>{candidate=el.faultChoice.value});
   listen(el.inject,'click',()=>{candidate=el.faultChoice.value;if(!top.links.some(l=>l.up&&l.id===candidate))return;
     planned=candidate;linkPick=candidate;notice('已跳至断链事件，可继续播放或退回故障前。');recompute({fault:true})});
@@ -321,5 +457,5 @@ export function mountRouting(root,{protocol='rip'}={}){
     if(!n||!delta)return;e.preventDefault();const obj=top.nodes.find(x=>x.id===n.dataset.node);
     obj.x=bounded(obj.x+delta[0],28,612);obj.y=bounded(obj.y+delta[1],30,264);render();el.map.querySelector('[data-node="'+obj.id+'"]')?.focus()});
   candidate=suggestFault();linkPick=candidate;recompute();
-  return ()=>{alive=false;stop();ac.abort();saved={scene,top:clone(top),source,target,poison,custom}};
+  return ()=>{alive=false;replay.stop();ac.abort();saved={scene,top:clone(top),source,target,poison,custom}};
 }

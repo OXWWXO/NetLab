@@ -130,3 +130,19 @@ test('final table equals independent BFS oracle after link failure on all four-v
     }
   }
 });
+
+test('RIP 双向通告来自上一轮，毒性逆转仅对原下一跳生效',()=>{
+  const topo=build(['A','B','C'],[['A','B'],['B','C']]);
+  const frames=simulateRip(topo);
+  assert.deepEqual(frames[0].messages,[]);
+  assert.equal(frames[1].messages.length,4);
+  const sent=(step,from,to)=>step.messages.find(m=>m.from===from&&m.to===to).vector;
+  assert.equal(sent(frames[1],'B','A').C,1);
+  assert.equal(sent(frames[1],'A','B').C,16);
+  assert.equal(sent(frames[2],'A','B').C,16);
+  assert.equal(sent(simulateRip(topo,{poisonReverse:false})[2],'A','B').C,2);
+  const broken=simulateRip(topo,{failureLinkId:'e1'});
+  const fault=broken.findIndex(f=>f.phase==='failure');
+  assert.ok(fault>0);
+  assert.ok(broken.slice(fault).every(f=>f.messages.every(m=>m.link!=='e1')));
+});

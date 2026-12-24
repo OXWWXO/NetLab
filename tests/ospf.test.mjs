@@ -110,3 +110,19 @@ test('all 64 undirected graphs on four routers against an independent Floyd–Wa
     }
   }
 });
+
+test('OSPF preserves LSA origin, skips the incoming interface and floods only surviving links',()=>{
+  const topo=graph(['A','B','C','D'],[['A','B'],['B','C'],['C','D']]);
+  const frames=simulateOspf(topo,{failureLinkId:'BC'});
+  assert.equal(frames[1].installed,6);
+  assert.deepEqual(frames[2].messages.filter(m=>m.origin==='A'),
+    [{link:'BC',from:'B',to:'C',origin:'A',seq:1}]);
+  const fault=frames.findIndex(f=>f.phase==='failure');
+  assert.deepEqual(frames[fault].messages,[]);
+  assert.deepEqual(frames[fault+1].messages,[
+    {link:'AB',from:'B',to:'A',origin:'B',seq:2},
+    {link:'CD',from:'C',to:'D',origin:'C',seq:2}
+  ]);
+  assert.equal(frames.at(-1).phase,'converged');
+  assert.deepEqual(frames.at(-1).messages,[]);
+});

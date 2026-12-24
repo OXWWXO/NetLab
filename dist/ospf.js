@@ -87,14 +87,14 @@ export function simulateOspf(topology, options={}) {
 
   for(const id of ids) originate(id);
   const frames=[];
-  function emit(time,title,detail,activeLinks=[],activeNodes=[],done=false) {
+  function emit(time,title,detail,activeLinks=[],activeNodes=[],done=false,phase='initial',messages=[],installed=0) {
     const table=[];
     for(const router of ids) for(const destination of ids) {
       const path=routes.get(router).get(destination);
       table.push({router,destination,nextHop:path?.nextHop??'—',cost:path?.cost??'∞',
         status:router===destination?'本机':path?'可达':'无可用路由'});
     }
-    frames.push({time,title,detail,activeLinks:sorted(new Set(activeLinks)),activeNodes:sorted(new Set(activeNodes)),
+    frames.push({time,title,detail,phase,messages,installed,activeLinks:sorted(new Set(activeLinks)),activeNodes:sorted(new Set(activeNodes)),
       table,linkStates:Object.fromEntries(links.map(l=>[l.id,l.up])),done});
   }
 
@@ -112,12 +112,12 @@ export function simulateOspf(topology, options={}) {
     }
     const outgoing=new Map(ids.map(id=>[id,new Map()]));
     const trafficNodes=new Set(), trafficLinks=new Set();
-    let transmissions=0;
+    const messages=[];
     for(const sender of ids) for(const [origin,skip] of pending.get(sender)) {
       const lsa=databases.get(sender).get(origin);
       for(const {edge,to} of adjacency.get(sender)) {
         if(!edge.up || skip.has(edge.id)) continue;
-        transmissions++;
+        messages.push({link:edge.id,from:sender,to,origin,seq:lsa.seq});
         trafficNodes.add(sender); trafficNodes.add(to); trafficLinks.add(edge.id);
         const inbox=outgoing.get(to), candidate=inbox.get(origin);
         if(!candidate || lsa.seq>candidate.lsa.seq)
@@ -147,23 +147,23 @@ export function simulateOspf(topology, options={}) {
       }
     }
     pending=next;
-    if(transmissions) {
+    if(messages.length) {
       const info=installed
         ? `${examples.join('；')}。共安装 ${installed} 份新通告，${recalculated.length} 台路由器按各自 LSDB 重新运行 Dijkstra。${changes.length?'例如，'+changes[0]+'。':''}`
         : '本步收到的通告均不比本地版本更新，作为重复或过期通告丢弃，不再转发。';
-      emit(step,'LSA 泛洪 · 一跳',info,trafficLinks,trafficNodes);
+      emit(step,'LSA 泛洪 · 一跳',info,trafficLinks,trafficNodes,false,'flood',messages,installed);
     }
     if(installed) continue;
 
-    if(transmissions && failure && !failed && specifiedRound===step+1) {
+    if(messages.length && failure && !failed && specifiedRound===step+1) {
       // The requested fault is the next event; do not insert a separate quiet frame.
       continue;
     }
-    if(transmissions) step++;
+    if(messages.length) step++;
     const awaiting=Boolean(failure && !failed);
     emit(step,failed?'故障后收敛':'初始收敛',
       '待转发队列已清空，各连通分量内的最短路径已稳定。路径比较总开销而非跳数；存在等价路径时，仅显示按 ID 排序的一个下一跳。'
-      +(awaiting?' 下一事件将断开所选链路。':''),[],[],!awaiting);
+      +(awaiting?' 下一事件将断开所选链路。':''),[],[],!awaiting,'converged');
     if(!awaiting) break;
     step=specifiedRound!==null?Math.max(step+1,specifiedRound):step+1;
     failAt(step);
@@ -174,7 +174,7 @@ export function simulateOspf(topology, options={}) {
     originate(failure.a); originate(failure.b);
     emit(time,'链路中断 · 端点更新 LSA',
       `${failure.a} 与 ${failure.b} 间的链路已断开。仅两端立即感知，各自删除该邻接、递增 LSA 版本并重算 SPF；其他路由器尚未收到新版本。下一步，新 LSA 从仍然连通的接口向外传播。`,
-      [failure.id],[failure.a,failure.b]);
+      [failure.id],[failure.a,failure.b],false,'failure');
   }
   return frames;
 }
