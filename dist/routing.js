@@ -1,0 +1,304 @@
+import { simulateRip } from './rip.js';
+import { simulateOspf } from './ospf.js';
+
+// All experiments are deterministic, browser-local and independent of wall time.
+const scenarios = {
+  diamond: {
+    name: '双通道 · 跳数与代价',
+    question: '从 A 到 D：两跳的路，一定比三跳的路更优吗？',
+    note: '上方 A–B–D 只有两跳，但总代价是 10；下方 A–C–E–D 有三跳，总代价只有 3。',
+    nodes: [['A',82,156],['B',318,64],['C',230,241],['E',430,241],['D',562,146]],
+    links: [['A','B',5],['B','D',5],['A','C',1],['C','E',1],['E','D',1]],
+    start: 'A', target: 'D', fault: {rip:'B-D',ospf:'D-E'}
+  },
+  chain: {
+    name: '单链 · 网络分区',
+    question: '如果中间唯一的一条链路断开，消息会立刻传遍全网吗？',
+    note: '四台路由器通过三段链路串在一起。断开 B–C，观察 A 和 D 何时才知道对端不可达。',
+    nodes: [['A',74,198],['B',236,116],['C',414,204],['D',568,120]],
+    links:[['A','B',1],['B','C',1],['C','D',1]],
+    start:'A',target:'D',fault:{rip:'B-C',ospf:'B-C'}
+  },
+  ring: {
+    name: '环形 · 备用路径',
+    question: '一条常用链路断开后，另一侧的路径能否接手转发？',
+    note: '在有冗余的环网上观察绕行。也可以改动链路代价，再比较 SPF 路径与最少跳数路径。',
+    nodes:[['A',105,177],['B',226,68],['C',421,73],['D',540,190],['E',330,245]],
+    links:[['A','B',1],['B','C',2],['C','D',1],['D','E',4],['E','A',2]],
+    start:'A',target:'C',fault:{rip:'A-B',ospf:'A-B'}
+  }
+};
+const esc = x => String(x ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const linkId = (a,b)=>[a,b].sort().join('-');
+const clone = x => JSON.parse(JSON.stringify(x));
+function makeTopology(key){
+  return {nodes:scenarios[key].nodes.map(([id,x,y])=>({id,x,y})),
+    links:scenarios[key].links.map(([a,b,cost])=>({id:linkId(a,b),a,b,cost,up:true}))};
+}
+const bounded = (v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+const opt = (value,label,selected)=>'<option value="'+esc(value)+'"'+(value===selected?' selected':'')+'>'+esc(label)+'</option>';
+const icons = {
+  play:'<path d="m8 4 10 8-10 8z" fill="currentColor" stroke="none"/>',
+  pause:'<path d="M8 5v14m8-14v14" stroke-width="4"/>',
+  back:'<path d="M6 5v14m12-14L9 12l9 7z"/>',
+  next:'<path d="M18 5v14M6 5l9 7-9 7z"/>',
+  restart:'<path d="M4 10a8 8 0 1 1 1 7M4 5v5h5"/>',
+  cut:'<path d="m9 4 1 4m-6 0 4 2m3 3-2 2a3.5 3.5 0 0 1-5-5l2-2m6 2 3-3a3.5 3.5 0 1 1 5 5l-3 3M3 21 21 3"/>',
+  point:'<path d="M3 12h5m8 0h5M12 3v5m0 8v5"/><circle cx="12" cy="12" r="6"/>'
+};
+const icon=k=>'<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+icons[k]+'</svg>';
+let saved=null, sequence=0;
+function traceRoute(top,frame,start,target,proto){
+  if(start===target)return {nodes:[start],edges:[],ok:true,text:start+'（本机）'};
+  const path=[start],edges=[],limit=top.nodes.length;
+  let cur=start;
+  const rows=frame.table||[];
+  for(let i=0;i<limit;i++){
+    const row=rows.find(r=>r.router===cur&&r.destination===target);
+    if(!row||!row.nextHop||row.nextHop==='—'||!Number.isFinite(Number(row.cost))||(proto==='rip'&&Number(row.cost)>=16)){
+      return {nodes:path,edges,ok:false,text:path.length>1?path.join(' → ')+' · 转发中断':'当前无可用路由'};
+    }
+    const next=row.nextHop;
+    const link=top.links.find(e=>(e.a===cur&&e.b===next)||(e.a===next&&e.b===cur));
+    if(!link||!(frame.linkStates?.[link.id]??link.up))return {nodes:path,edges,ok:false,text:path.join(' → ')+' · 下一跳链路已断'};
+    edges.push(link.id);
+    if(path.includes(next))return {nodes:[...path,next],edges,ok:false,text:[...path,next].join(' → ')+' · 暂时成环'};
+    path.push(next); if(next===target)return {nodes:path,edges,ok:true,text:path.join(' → ')};
+    cur=next;
+  }
+  return {nodes:path,edges,ok:false,text:'正在收敛'};
+}
+
+/** Mount an independent view; preserve editor topology when switching protocols. */
+export function mountRouting(root,{protocol='rip'}={}){
+  const proto=String(protocol).toLowerCase()==='ospf'?'ospf':'rip';
+  const name=proto.toUpperCase(), isRip=proto==='rip', simulate=isRip?simulateRip:simulateOspf;
+  const uid='nlr'+(++sequence);
+  let scene=saved?.scene||'diamond';
+  let top=saved?.top?clone(saved.top):makeTopology(scene);
+  let source=saved?.source||scenarios[scene].start, target=saved?.target||scenarios[scene].target;
+  let linkPick='', nodePick=source, poison=saved?.poison??true, custom=saved?.custom||false;
+  let planned='', candidate='', frames=[], pos=0, timer=null, drag=null, ignoreClick=false, alive=true, delay=950;
+  let joinA=top.nodes[0]?.id,joinB=top.nodes[1]?.id;
+  const ac=new AbortController(), listen=(el,type,fn)=>el.addEventListener(type,fn,{signal:ac.signal});
+  root.innerHTML=`<section class="nl-route" aria-label="${name} 路由实验">
+    <div class="nr-scene">
+      <div><span class="nr-eyebrow">ROUTING EXPERIMENT</span><h2 data-el="question"></h2></div>
+      <label class="nr-field">实验场景<select data-el="scene">${Object.entries(scenarios).map(([k,v])=>opt(k,v.name,scene)).join('')}</select></label>
+    </div>
+    <div class="nr-workbench">
+      <section class="nr-card nr-stage">
+        <div class="nr-head"><div><span class="nr-kicker">TOPOLOGY</span><h3>拓扑画布</h3></div><span class="nr-count" data-el="count"></span></div>
+        <div class="nr-graph-wrap">
+          <svg data-el="map" class="nr-map" viewBox="0 0 640 306" role="group" aria-label="交互拓扑图，路由器可拖动，聚焦后用方向键移动；点选路由器查看路由表。">
+            <defs><pattern id="${uid}-grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1.05" fill="#7192aa" opacity=".29"/></pattern></defs>
+            <rect width="640" height="306" fill="url(#${uid}-grid)"/>
+            <g data-el="drawing"></g>
+          </svg>
+          <div class="nr-map-foot"><div class="nr-legend"><span><i></i>链路</span><span><i class="nr-lg-route"></i>转发路径</span><span><i class="nr-lg-msg"></i>协议事件</span><span><i class="nr-lg-down"></i>断开</span></div><span>拖动节点 · 点选链路</span></div>
+        </div>
+        <div class="nr-transport">
+          <div class="nr-controls">
+            <button type="button" class="nr-primary" data-el="play"></button>
+            <button type="button" data-el="prev" title="上一步" aria-label="上一步">${icon('back')}</button>
+            <button type="button" data-el="next" title="下一步" aria-label="下一步">${icon('next')}<span>单步</span></button>
+            <button type="button" data-el="rewind" title="回到第一步" aria-label="回到第一步">${icon('restart')}</button>
+            <label class="nr-speed"><span class="nr-sr">播放速度</span><select data-el="speed"><option value="1600">0.6×</option><option value="950" selected>1×</option><option value="490">2×</option><option value="240">4×</option></select></label>
+          </div>
+          <div class="nr-slider"><label for="${uid}-timeline">事件进度</label><input id="${uid}-timeline" data-el="slider" type="range" min="0" step="1" value="0"><output data-el="position"></output></div>
+          <div class="nr-event"><span data-el="tick" class="nr-tick"></span><div><h4 data-el="eventTitle"></h4><p data-el="eventDetail"></p></div></div>
+        </div>
+      </section>
+      <section class="nr-card nr-inspect">
+        <div class="nr-head"><div><span class="nr-kicker">ROUTING TABLE</span><h3>路由表</h3></div><label><span class="nr-sr">查看路由器</span><select data-el="source"></select></label></div>
+        <p class="nr-aside-intro">选择目的地，检查此刻的下一跳。</p>
+        <div class="nr-table-wrap"><table><thead><tr><th>目的地</th><th>下一跳</th><th>${isRip?'跳数':'代价'}</th></tr></thead><tbody data-el="rows"></tbody></table></div>
+        <div class="nr-path"><span class="nr-kicker">FORWARDING PATH</span><div class="nr-path-label"><strong data-el="pathHeading"></strong></div><p data-el="path"></p></div>
+        <div class="nr-explain"><strong>${isRip?'RIP 如何选路':'OSPF 如何选路'}</strong><p>${isRip?'RIP 与直连邻居交换距离向量，每段链路计 1 跳。16 表示不可达，图中链路代价不参与计算。':'路由器泛洪链路状态通告，按当前链路状态数据库运行 SPF，选择总代价最小的路径，而非跳数最少的路径。'}</p></div>
+      </section>
+    </div>
+    <section class="nr-card nr-fault">
+      <div><span class="nr-kicker">FAULT INJECTION</span><h3>链路故障实验</h3><p>先收敛，再断开一条链路，从故障发生处继续单步观察。</p></div>
+      <div class="nr-fault-tools"><label class="nr-field">故障链路<select data-el="faultChoice"></select></label><button type="button" class="nr-warn" data-el="inject">${icon('cut')}注入断链</button><button type="button" data-el="clear" hidden>撤销故障</button></div>
+      <div data-el="faultNote" class="nr-fault-note" hidden></div>
+    </section>
+    <div class="nr-bottom">
+      <details class="nr-card nr-edit">
+        <summary><span><span class="nr-kicker">TOPOLOGY EDITOR</span><b>编辑初始拓扑</b></span><span class="nr-reveal">展开 / 收起</span></summary>
+        <div class="nr-edit-body">
+          <p>修改连接会从初始状态重新推演，移动节点只改变布局。</p>
+          <div class="nr-edit-row"><label class="nr-field">路由器<select data-el="nodePick"></select></label><button type="button" data-el="addNode">添加路由器</button><button type="button" data-el="delNode">移除路由器</button></div>
+          <div class="nr-edit-row"><label class="nr-field">现有链路<select data-el="edgePick"></select></label><label class="nr-field nr-cost">OSPF 代价<input type="number" min="1" max="99" step="1" data-el="edgeCost"></label><button type="button" data-el="setCost">应用代价</button></div>
+          <div class="nr-edit-row"><button type="button" data-el="toggleEdge"></button><button type="button" data-el="delEdge">移除链路</button></div>
+          <div class="nr-edit-row"><label class="nr-field">端点一<select data-el="joinA"></select></label><label class="nr-field">端点二<select data-el="joinB"></select></label><button type="button" data-el="addEdge">连接端点</button></div>
+          ${isRip?'<label class="nr-check"><input data-el="poison" type="checkbox">启用毒性逆转 <span>（回告给下一跳时通告距离 16）</span></label>':''}
+          <div class="nr-edit-row"><button type="button" data-el="reset">${icon('restart')}还原本场景</button></div>
+        </div>
+      </details>
+      <details class="nr-card nr-journal"><summary><span><span class="nr-kicker">EVENT TRACE</span><b>完整事件日志</b></span><span class="nr-reveal">展开 / 收起</span></summary><ol data-el="journal"></ol></details>
+    </div>
+    <p class="nr-footnote" data-el="scenarioNote"></p><div class="nr-toast" data-el="notice" role="status" aria-live="polite"></div>
+  </section>`;
+  const section=root.querySelector('.nl-route'), el=Object.fromEntries([...section.querySelectorAll('[data-el]')].map(n=>[n.dataset.el,n]));
+  const validNode=id=>top.nodes.some(n=>n.id===id), selectedEdge=()=>top.links.find(l=>l.id===linkPick);
+  const suggestFault=()=>top.links.find(l=>l.id===scenarios[scene].fault[proto]&&l.up)?.id||top.links.find(l=>l.up)?.id||'';
+  const notice=msg=>{el.notice.textContent=msg||''};
+  const frame=()=>frames[pos];
+  const stop=()=>{if(timer!==null){clearInterval(timer);timer=null}};
+  function drawMap(f,route){
+    const all=new Map(top.nodes.map(n=>[n.id,n]));
+    const activeL=new Set(f.activeLinks||[]),activeN=new Set(f.activeNodes||[]), pathL=new Set(route.edges);
+    const lines=top.links.map(l=>{
+      const a=all.get(l.a), b=all.get(l.b), up=f.linkStates?.[l.id]??l.up;
+      const midX=(a.x+b.x)/2,midY=(a.y+b.y)/2;
+      // A forwarding path must remain legible during simultaneous routing updates.
+      // Keep the primary line amber, and draw a dashed blue underlay for protocol traffic.
+      const onPath=pathL.has(l.id), active=activeL.has(l.id);
+      const tone=!up?'down':onPath?'path':active?'event':'normal';
+      const both=up&&onPath&&active;
+      const cls='nr-edge nr-edge-'+tone+(both?' nr-path-event':'')+(l.id===linkPick?' nr-picked':'');
+      const context=(!up?'断开':'正常')+(up&&onPath?'，当前转发路径':'')+(active?'，本步协议事件':'');
+      return `<g class="${cls}" data-link="${esc(l.id)}" role="button" tabindex="0" aria-label="${esc(l.a)} 到 ${esc(l.b)} 链路，OSPF 代价 ${l.cost}，${context}">
+        <title>${esc(l.a)}–${esc(l.b)} · OSPF 代价 ${l.cost} · ${context}</title>
+        <line class="nr-edge-hit" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>
+        ${both?`<line class="nr-edge-event-underlay" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`:''}
+        <line class="nr-edge-line" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>
+        <rect class="nr-edge-label-box" x="${midX-12}" y="${midY-10}" width="24" height="20" rx="6"/>
+        <text x="${midX}" y="${midY+0.5}" class="nr-edge-label">${up?esc(l.cost):'×'}</text></g>`;
+    }).join('');
+    const nodes=top.nodes.map(n=>{
+      const isFrom=n.id===source,isDest=n.id===target,act=activeN.has(n.id);
+      return `<g data-node="${esc(n.id)}" class="nr-node ${isFrom?'nr-source':''} ${isDest?'nr-dest':''} ${act?'nr-active-node':''}" transform="translate(${n.x} ${n.y})" role="button" tabindex="0" aria-label="路由器 ${esc(n.id)}，选择以查看路由表，方向键可移动">
+        <title>路由器 ${esc(n.id)} · 拖动布局，点击查看路由表</title>
+        <rect class="nr-node-touch" x="-32" y="-29" width="64" height="59" rx="16"/>
+        <rect class="nr-node-outline" x="-24" y="-21" width="48" height="42" rx="11"/>
+        <path class="nr-router-icon" d="M-11 -9h8l-2.5-2.5M11 -4H3l2.5 2.5M-11 -4h5M11 -9H6" />
+        <text class="nr-node-id" y="12">${esc(n.id)}</text>
+        ${isFrom||isDest?`<text class="nr-node-role" y="37">${isFrom&&isDest?'本机':isFrom?'观察点':'目的地'}</text>`:''}</g>`;
+    }).join('');
+    el.drawing.innerHTML=lines+nodes;
+  }
+  function renderChoiceLists(){
+    el.scene.value=scene;
+    const nodeOpts=sel=>top.nodes.map(n=>opt(n.id,'路由器 '+n.id,sel)).join('');
+    const edges=top.links;
+    if(!validNode(source))source=top.nodes[0].id;
+    if(!validNode(target))target=top.nodes.at(-1).id;
+    if(!validNode(nodePick))nodePick=source;
+    if(!validNode(joinA))joinA=source;
+    if(!validNode(joinB))joinB=top.nodes.find(n=>n.id!==joinA)?.id||joinA;
+    if(!selectedEdge())linkPick=edges[0]?.id||'';
+    if(!edges.some(e=>e.id===candidate&&e.up))candidate=suggestFault();
+    el.source.innerHTML=nodeOpts(source);el.nodePick.innerHTML=nodeOpts(nodePick);
+    el.joinA.innerHTML=nodeOpts(joinA);el.joinB.innerHTML=nodeOpts(joinB);
+    el.edgePick.innerHTML=edges.length?edges.map(e=>opt(e.id,e.a+' – '+e.b+(!e.up?'（离线）':''),linkPick)).join(''):opt('','尚无链路','');
+    el.faultChoice.innerHTML=edges.some(e=>e.up)?edges.filter(e=>e.up).map(e=>opt(e.id,e.a+' – '+e.b,candidate)).join(''):opt('','无在线链路','');
+    el.faultChoice.disabled=!edges.some(e=>e.up);el.inject.disabled=el.faultChoice.disabled;
+    const picked=selectedEdge();
+    el.edgeCost.value=picked?.cost??1;
+    [el.edgePick,el.edgeCost,el.setCost,el.toggleEdge,el.delEdge].forEach(e=>e.disabled=!picked);
+    el.toggleEdge.textContent=picked?.up?'设为初始离线':'设为初始在线';
+    el.addNode.disabled=top.nodes.length>=8;el.delNode.disabled=top.nodes.length<=2;
+    el.addEdge.disabled=joinA===joinB||edges.some(e=>e.id===linkId(joinA,joinB))||edges.length>=14;
+    if(el.poison)el.poison.checked=poison;
+    el.count.textContent=top.nodes.length+' 台路由器 · '+edges.length+' 条链路';
+    el.question.textContent=custom?'自定义拓扑下，路由表如何收敛？':scenarios[scene].question;
+    el.scenarioNote.textContent=(custom?'当前为自定义拓扑。':scenarios[scene].note)+' 教学模型使用离散事件，不对应真实协议定时器。';
+    el.clear.hidden=!planned;el.faultNote.hidden=!planned;
+    el.faultNote.textContent=planned?'实验故障：'+planned.replace('-','–')+'。此故障只影响回放，不会修改初始拓扑。':'';
+  }
+  function renderRows(f,route){
+    const rows=(f.table||[]).filter(r=>r.router===source);
+    el.rows.innerHTML=rows.map(r=>`<tr class="${r.destination===target?'nr-current-row':''}"><td><button type="button" data-dest="${esc(r.destination)}" aria-pressed="${r.destination===target}" aria-label="查看到路由器 ${esc(r.destination)} 的路径">${esc(r.destination)}</button></td><td>${esc(r.nextHop||'—')}</td><td title="${esc(r.status)}">${esc(r.cost)}</td></tr>`).join('');
+    el.pathHeading.textContent='从 '+source+' 到 '+target;
+    el.path.textContent=route.text;el.path.classList.toggle('nr-no-route',!route.ok);
+  }
+  function renderJournal(){
+    if(!el.journal.parentElement.open)return;
+    el.journal.innerHTML=frames.map((f,i)=>`<li><button type="button" data-jump="${i}" ${i===pos?'aria-current="step"':''}><span>${String(i+1).padStart(2,'0')}</span> ${esc(f.title)}</button></li>`).join('');
+  }
+  function render(){
+    if(!alive||!frames.length)return;
+    const f=frame(),route=traceRoute(top,f,source,target,proto);
+    drawMap(f,route);renderRows(f,route);
+    el.play.innerHTML=icon(timer===null?'play':'pause')+(timer!==null?'暂停':pos===frames.length-1?'重播':'播放');
+    el.prev.disabled=pos===0;el.next.disabled=pos>=frames.length-1;el.rewind.disabled=pos===0&&timer===null;
+    el.slider.max=String(frames.length-1);el.slider.value=String(pos);
+    el.position.textContent=(pos+1)+' / '+frames.length;
+    el.tick.textContent='T+'+f.time;
+    el.eventTitle.textContent=f.title;el.eventDetail.textContent=f.detail;
+    renderJournal();
+  }
+  function recompute({fault=false}={}){
+    stop();frames=simulate(top,{...(planned?{failureLinkId:planned}:{}),poisonReverse:poison});
+    pos=0;if(fault&&planned){const idx=frames.findIndex(f=>f.linkStates?.[planned]===false);if(idx>=0)pos=idx;}
+    renderChoiceLists();render();
+  }
+  function go(index){stop();pos=bounded(index,0,frames.length-1);render()}
+  function play(){
+    if(timer!==null){stop();render();return;}
+    if(pos===frames.length-1)pos=0;
+    timer=setInterval(()=>{if(!alive)return;pos=Math.min(pos+1,frames.length-1);if(pos>=frames.length-1)stop();render()},delay);
+    render();
+  }
+  function edit(msg){custom=true;planned='';notice(msg);recompute()}
+  function reset(k=scene){scene=k;top=makeTopology(k);source=scenarios[k].start;target=scenarios[k].target;
+    candidate=scenarios[k].fault[proto];linkPick=candidate;nodePick=source;joinA=source;joinB=target;planned='';poison=true;custom=false;notice('');recompute()}
+  function setSource(id){if(!validNode(id))return;source=id;nodePick=id;el.source.value=id;el.nodePick.value=id;render()}
+  function setEdge(id){if(!top.links.some(l=>l.id===id))return;linkPick=id;renderChoiceLists();render();
+    const edge=selectedEdge();if(edge.up){candidate=id;el.faultChoice.value=id}notice('已选链路 '+edge.a+'–'+edge.b+'，可在下方注入故障或编辑。')}
+  listen(el.scene,'change',()=>reset(el.scene.value));
+  listen(el.reset,'click',()=>reset());listen(el.source,'change',()=>setSource(el.source.value));
+  listen(el.rows,'click',e=>{const t=e.target.closest('[data-dest]');if(t){target=t.dataset.dest;render();el.rows.querySelector('[data-dest="'+target+'"]')?.focus({preventScroll:true})}});
+  listen(el.prev,'click',()=>go(pos-1));listen(el.next,'click',()=>go(pos+1));
+  listen(el.play,'click',play);listen(el.rewind,'click',()=>go(0));listen(el.slider,'input',()=>go(Number(el.slider.value)));
+  listen(el.speed,'change',()=>{const running=timer!==null;stop();delay=Number(el.speed.value);if(running)play();else render()});
+  listen(el.faultChoice,'change',()=>{candidate=el.faultChoice.value});
+  listen(el.inject,'click',()=>{candidate=el.faultChoice.value;if(!top.links.some(l=>l.up&&l.id===candidate))return;
+    planned=candidate;linkPick=candidate;notice('已跳至断链事件，可继续播放或退回故障前。');recompute({fault:true})});
+  listen(el.clear,'click',()=>{planned='';notice('已撤销回放中的故障。');recompute()});
+  listen(el.nodePick,'change',()=>{nodePick=el.nodePick.value;setSource(nodePick)});
+  listen(el.edgePick,'change',()=>setEdge(el.edgePick.value));
+  listen(el.joinA,'change',()=>{joinA=el.joinA.value;renderChoiceLists()});listen(el.joinB,'change',()=>{joinB=el.joinB.value;renderChoiceLists()});
+  if(el.poison)listen(el.poison,'change',()=>{poison=el.poison.checked;notice('已按新的毒性逆转设置重新推演。');recompute()});
+  listen(el.addNode,'click',()=>{
+    if(top.nodes.length>=8)return;
+    const id='ABCDEFGH'.split('').find(id=>!validNode(id));
+    const slots=[[70,68],[565,246],[330,151],[472,70],[126,241],[448,157],[90,154],[260,90],[290,228],[550,89]];
+    const distance=([x,y])=>Math.min(...top.nodes.map(n=>Math.hypot(n.x-x,n.y-y)));
+    const [x,y]=slots.sort((a,b)=>distance(b)-distance(a))[0];top.nodes.push({id,x,y});nodePick=id;joinA=source;joinB=id;
+    edit('已添加路由器 '+id+'，选择两个端点即可连接。')
+  });
+  listen(el.delNode,'click',()=>{if(top.nodes.length<=2)return;const old=nodePick;top.nodes=top.nodes.filter(n=>n.id!==old);top.links=top.links.filter(l=>l.a!==old&&l.b!==old);edit('已移除路由器 '+old+' 及相连链路。')});
+  listen(el.addEdge,'click',()=>{
+    if(joinA===joinB||top.links.length>=14||top.links.some(l=>l.id===linkId(joinA,joinB)))return;
+    const id=linkId(joinA,joinB);top.links.push({id,a:joinA,b:joinB,cost:1,up:true});linkPick=id;candidate=id;edit('已连接 '+joinA+'–'+joinB+'。')
+  });
+  listen(el.delEdge,'click',()=>{const l=selectedEdge();if(!l)return;top.links=top.links.filter(e=>e!==l);edit('已移除链路 '+l.a+'–'+l.b+'。')});
+  listen(el.toggleEdge,'click',()=>{const l=selectedEdge();if(!l)return;l.up=!l.up;edit('已将 '+l.a+'–'+l.b+' 设为初始'+(l.up?'在线':'离线')+'。')});
+  listen(el.setCost,'click',()=>{const l=selectedEdge(),cost=Number(el.edgeCost.value);if(!l)return;if(!Number.isInteger(cost)||cost<1||cost>99){el.edgeCost.setCustomValidity('请输入 1 至 99 的整数。');el.edgeCost.reportValidity();return}
+    l.cost=cost;edit('已将 '+l.a+'–'+l.b+' 的 OSPF 代价设为 '+cost+'。'+(isRip?'RIP 仍按一跳计算。':''))});
+  listen(el.edgeCost,'input',()=>el.edgeCost.setCustomValidity(''));
+  listen(el.journal.parentElement,'toggle',renderJournal);listen(el.journal,'click',e=>{const b=e.target.closest('[data-jump]');if(b)go(Number(b.dataset.jump))});
+  function where(e){const p=el.map.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(el.map.getScreenCTM().inverse())}
+  listen(el.map,'pointerdown',e=>{const g=e.target.closest('[data-node]');if(!g||e.button!==0)return;
+    const n=top.nodes.find(n=>n.id===g.dataset.node),p=where(e);
+    drag={id:n.id,pid:e.pointerId,dx:p.x-n.x,dy:p.y-n.y,p0:p,moved:false};el.map.setPointerCapture(e.pointerId);e.preventDefault()});
+  listen(el.map,'pointermove',e=>{if(!drag||drag.pid!==e.pointerId)return;const p=where(e),d=drag;
+    if(!d.moved&&Math.hypot(p.x-d.p0.x,p.y-d.p0.y)<3)return;
+    d.moved=true;const n=top.nodes.find(n=>n.id===d.id);n.x=bounded(Math.round(p.x-d.dx),28,612);n.y=bounded(Math.round(p.y-d.dy),30,264);
+    drawMap(frame(),traceRoute(top,frame(),source,target,proto))});
+  listen(el.map,'pointerup',e=>{if(!drag||drag.pid!==e.pointerId)return;const d=drag;drag=null;ignoreClick=true;
+    if(el.map.hasPointerCapture(e.pointerId))el.map.releasePointerCapture(e.pointerId);if(!d.moved)setSource(d.id);
+    queueMicrotask(()=>{ignoreClick=false})});
+  listen(el.map,'pointercancel',()=>{drag=null});
+  listen(el.map,'click',e=>{if(ignoreClick)return;const l=e.target.closest('[data-link]');if(l)setEdge(l.dataset.link)});
+  listen(el.map,'keydown',e=>{const n=e.target.closest('[data-node]'),l=e.target.closest('[data-link]');
+    if((e.key==='Enter'||e.key===' ')&&(n||l)){e.preventDefault();if(n)setSource(n.dataset.node);else setEdge(l.dataset.link);
+      el.map.querySelector(n?'[data-node="'+n.dataset.node+'"]':'[data-link="'+l.dataset.link+'"]')?.focus();return}
+    const delta={ArrowLeft:[-8,0],ArrowRight:[8,0],ArrowUp:[0,-8],ArrowDown:[0,8]}[e.key];
+    if(!n||!delta)return;e.preventDefault();const obj=top.nodes.find(x=>x.id===n.dataset.node);
+    obj.x=bounded(obj.x+delta[0],28,612);obj.y=bounded(obj.y+delta[1],30,264);render();el.map.querySelector('[data-node="'+obj.id+'"]')?.focus()});
+  candidate=suggestFault();linkPick=candidate;recompute();
+  return ()=>{alive=false;stop();ac.abort();saved={scene,top:clone(top),source,target,poison,custom}};
+}

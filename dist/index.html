@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b1321">
+  <meta name="description" content="NetLab 计算机网络交互实验室：拖动拓扑、切断链路，逐步观察 RIP、OSPF、TCP、数据包转发、CIDR 子网与最长前缀匹配。">
+  <title>NetLab · 交互式计算机网络实验室</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%230e2828'/%3E%3Cpath d='M9 28V12l22 16V12' stroke='%235ce7c3' fill='none' stroke-width='3'/%3E%3Cg fill='%235ce7c3'%3E%3Ccircle cx='9' cy='12' r='3'/%3E%3Ccircle cx='31' cy='28' r='3'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./base.css">
+  <link rel="stylesheet" href="./routing.css">
+  <link rel="stylesheet" href="./tcp.css">
+  <link rel="stylesheet" href="./packets.css">
+  <link rel="stylesheet" href="./subnet.css">
+  <link rel="stylesheet" href="./lpm.css">
+</head>
+<body>
+  <svg class="nl-icon-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="nl-icon-rip" viewBox="0 0 24 24"><path d="M7 7.8 10.2 10m3.8 3.6 3.2 2.6M7 16.6l3.2-3.1"/><rect x="2" y="4" width="5.5" height="5.5" rx="1.3"/><rect x="2" y="15" width="5.5" height="5.5" rx="1.3"/><rect x="9.4" y="9.1" width="5.5" height="5.5" rx="1.3"/><rect x="16.6" y="15" width="5.5" height="5.5" rx="1.3"/></symbol>
+    <symbol id="nl-icon-ospf" viewBox="0 0 24 24"><path d="m6.4 6.8 4.1-2m2.9.2 4.3 3.3m.6 2.5-2.6 6m-3.1 1.2-7-6.8m-.7-2.7v1.2m1.7-.1 5.3 2.7m1-5.6.6 8"/><circle cx="4.6" cy="7.2" r="2"/><circle cx="12.2" cy="4.2" r="2"/><circle cx="19" cy="9.6" r="2"/><circle cx="14.2" cy="18.6" r="2"/></symbol>
+    <symbol id="nl-icon-tcp" viewBox="0 0 24 24"><path d="M3 5v14m18-14v14M5.5 8h12.8l-2.8-2.8m2.8 2.8-2.8 2.8m3 5.2H5.7l2.8 2.8m-2.8-2.8 2.8-2.8"/></symbol>
+    <symbol id="nl-icon-packets" viewBox="0 0 24 24"><path d="m12 2.8 8.6 4.8v9L12 21.5l-8.6-4.9v-9Zm-8.1 5 8.1 4.7 8.1-4.7M12 12.5v8.8M7.6 5.3l8.5 4.9"/></symbol>
+    <symbol id="nl-icon-subnet" viewBox="0 0 24 24"><rect x="3" y="3.5" width="18" height="5" rx="1.3"/><rect x="3" y="15" width="7.5" height="5.5" rx="1.3"/><rect x="13.5" y="15" width="7.5" height="5.5" rx="1.3"/><path d="M12 8.5v3.2H6.8v3.2m5.2-3.2h5.2v3.2M7 6h10"/></symbol>
+    <symbol id="nl-icon-lpm" viewBox="0 0 24 24"><path d="M3 5h18M3 10h18M3 15h12M3 20h7M19 12.5v8m-3.2-3.2 3.2 3.2 3.2-3.2"/><path d="M3 5h5m-5 5h10" stroke-width="3"/></symbol>
+    <symbol id="nl-icon-guide" viewBox="0 0 24 24"><path d="M3.3 4.7c3.1-.9 6-.5 8.7 1.2 2.7-1.7 5.6-2.1 8.7-1.2v13.6c-3.2-.9-6.1-.4-8.7 1.3-2.6-1.7-5.5-2.2-8.7-1.3Zm8.7 1.2v13"/></symbol>
+    <symbol id="nl-icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="nl-icon-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3m6-3v3m-6 14v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></symbol>
+  </svg>
+  <a class="nl-skip" href="#nl-main">跳过导航，进入实验</a>
+  <header class="nl-bar">
+    <div class="nl-bar-in">
+      <a class="nl-brand" href="#rip" aria-label="NetLab 首页：RIP 实验">
+        <svg class="nl-logo" viewBox="0 0 40 40" aria-hidden="true">
+          <rect x="1" y="1" width="38" height="38" rx="10" fill="#132e32" stroke="#285154"/>
+          <path d="M10 28V12l20 16V12" fill="none" stroke="#68edc8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="10" cy="12" r="3" fill="#68edc8"/><circle cx="30" cy="28" r="3" fill="#68edc8"/>
+        </svg>
+        <span class="nl-brand-word">Net<span>Lab</span></span>
+      </a>
+      <span class="nl-brand-caption">计算机网络实验室</span>
+      <div class="nl-bar-spacer"></div>
+      <span class="nl-sim-badge"><i></i> 浏览器内仿真</span>
+      <button class="nl-guide-button" id="nl-guide-open" type="button"><svg class="nl-icon" aria-hidden="true"><use href="#nl-icon-guide"/></svg>实验手册</button>
+    </div>
+  </header>
+
+  <div class="nl-layout">
+    <aside class="nl-aside">
+      <div class="nl-aside-top">
+        <p class="nl-aside-label">实验目录</p>
+        <nav class="nl-nav" aria-label="实验目录">
+          <a class="nl-nav-link" data-lab="rip" href="#rip" aria-current="page"><span class="nl-nav-icon"><svg class="nl-icon" aria-hidden="true"><use href="#nl-icon-rip"/></svg></span><span><b>RIP</b><small>距离向量</small></span></a>
+          <a class="nl-nav-link" data-lab="ospf" href="#ospf"><span class="nl-nav-icon"><svg class="nl-icon" aria-hidden="true"><use href="#nl-icon-ospf"/></svg></span><span><b>OSPF</b><small>链路状态</small></span></a>
+          <a class="nl-nav-link" data-lab="tcp" href="#tcp"><span class="nl-nav-icon"><svg class="nl-icon" aria-hidden="true"><use href="#nl-icon-tcp"/></svg></span><span><b>TCP</b><small>滑动窗口</small></span></a>
+          <a class="nl-nav-link" data-lab="packets" href="#packets"><span class="nl-nav-icon"><svg class="nl-icon" aria-hidden="true"><use href="#nl-icon-packets"/></svg></span><span><b>数据包</b><small>逐跳转发</small></span></a>
+          <a class="nl-nav-link" data-lab="subnet" href="#subnet"><span class="nl-nav-icon"><svg class="nl-icon" aria-hidden="true"><use href="#nl-icon-subnet"/></svg></span><span><b>CIDR</b><small>子网划分</small></span></a>
+          <a class="nl-nav-link" data-lab="lpm" href="#lpm"><span class="nl-nav-icon"><svg class="nl-icon" aria-hidden="true"><use href="#nl-icon-lpm"/></svg></span><span><b>最长匹配</b><small>路由查表</small></span></a>
+        </nav>
+      </div>
+      <div class="nl-aside-foot"><svg class="nl-icon" aria-hidden="true"><use href="#nl-icon-chip"/></svg><span><b>本地模拟引擎</b><small>无外部 API · 无真实发包</small></span></div>
+    </aside>
+
+    <main class="nl-main" id="nl-main" tabindex="-1">
+      <div class="nl-lab-intro">
+        <div><div class="nl-eyebrow"><span id="nl-domain">路由协议</span><span class="nl-eyebrow-dot">/</span><span id="nl-layer">网络层</span></div>
+          <h1 id="nl-title">RIP 距离向量</h1>
+          <p id="nl-desc">路由器只与邻居交换距离向量。观察多轮交换后，去往每个目的地的下一跳如何确定。</p>
+        </div>
+        <dl class="nl-metric"><dt id="nl-metric-label">路径度量</dt><dd id="nl-metric">跳数</dd></dl>
+      </div>
+      <div id="nl-lab" aria-busy="true"><p class="nl-loading">正在准备实验…</p></div>
+      <noscript><p class="nl-error">请开启 JavaScript，以运行本地协议模拟。</p></noscript>
+    </main>
+  </div>
+
+  <dialog class="nl-guide" id="nl-guide" aria-labelledby="nl-guide-title">
+    <div class="nl-dialog-head"><span class="nl-dialog-icon"><svg class="nl-icon" aria-hidden="true"><use href="#nl-icon-guide"/></svg></span><button id="nl-guide-close" autofocus type="button" aria-label="关闭实验手册"><svg class="nl-icon" aria-hidden="true"><use href="#nl-icon-close"/></svg></button></div>
+    <p class="nl-dialog-kicker">实验手册</p><h2 id="nl-guide-title"></h2>
+    <p id="nl-guide-question" class="nl-guide-question"></p><ol id="nl-guide-steps"></ol>
+    <div class="nl-boundary"><strong>教学模型的边界</strong><p id="nl-guide-limit"></p></div>
+  </dialog>
+  <script type="module" src="./app.js"></script>
+  <script>if(location.protocol==='file:'){document.getElementById('nl-lab').innerHTML='<p class="nl-error">浏览器限制 file:// 模块加载。请按 README 在项目目录启动本地 HTTP 服务，再打开网页。</p>';}</script>
+</body>
+</html>

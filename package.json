@@ -1,0 +1,11 @@
+{
+  "name": "netlab-408",
+  "version": "1.1.0",
+  "private": true,
+  "description": "可逐步回放的计算机网络教学实验室",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {"node": ">=22"}
+}
