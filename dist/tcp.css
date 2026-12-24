@@ -25,9 +25,6 @@
 .tcp-lab .tcp-path-loss{stroke:var(--tc-warn)}.tcp-lab .tcp-tip-loss{fill:var(--tc-warn)}
 .tcp-lab .tcp-path-dim{stroke:#8396a7}.tcp-lab .tcp-tip-dim{fill:#8396a7}
 .tcp-lab .tcp-flight{stroke-dasharray:6 5}
-.tcp-lab .tcp-current .tcp-flight{animation:tcp-travel .55s linear 1}
-@keyframes tcp-travel{from{stroke-dashoffset:44}to{stroke-dashoffset:0}}
-@media(prefers-reduced-motion:reduce){.tcp-lab .tcp-current .tcp-flight{animation:none}}
 .tcp-lab .tcp-wire-label{fill:#eaf3fa;font:600 13px ui-monospace,"Microsoft YaHei",monospace;paint-order:stroke;stroke:var(--tc-bg);stroke-width:4px;stroke-linejoin:round}
 .tcp-lab .tcp-legend,.tcp-lab .tcp-cell-key{display:flex;gap:7px 16px;align-items:center;flex-wrap:wrap;color:var(--tc-muted);font-size:.8rem}
 .tcp-lab .tcp-legend span,.tcp-lab .tcp-cell-key span{display:inline-flex;align-items:center;gap:5px}

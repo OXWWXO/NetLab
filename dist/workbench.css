@@ -107,3 +107,39 @@
   .nl-route .nr-scene h2 {font-size:.91rem;text-wrap:balance}
   .nl-route .nr-graph-wrap svg .nr-node-id {font-size:21px}
 }
+
+/* Event-driven transmission views */
+.tcp-live,.pkt-stage {color:var(--tone)}
+.tcp-live {
+  margin-top:12px;border-radius:10px;overflow:hidden;
+  background:radial-gradient(ellipse at center,#162b3d,transparent 80%),#0b121e;
+  border:1px solid var(--rim);
+}
+.tcp-live-head,.pkt-transfer {
+  display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;justify-content:space-between;
+  padding:10px 14px;background:#141f2e;font-size:.9rem;
+}
+.tcp-live-head {border-bottom:1px solid var(--line)}
+.tcp-live-head span,.pkt-transfer span {font:600 .83rem/1.5 var(--nl-mono)}
+.tcp-live-head span,.pkt-transfer strong {color:var(--nl-text)}
+.pkt-transfer {border-bottom:1px solid var(--line)}
+.tcp-live svg {display:block;width:100%;max-height:164px}
+.nl-trail {stroke:currentColor;fill:none;stroke-width:3;stroke-linecap:round;stroke-dasharray:1 1}
+.nl-token {fill:currentColor;filter:drop-shadow(0 0 6px color-mix(in srgb,currentColor 40%,transparent))}
+.nl-token text {fill:#0c1828;font:700 14px var(--nl-mono)}
+.nl-pulse {fill:none;stroke:currentColor;stroke-width:2;opacity:0}
+.tcp-lab .tcp-diagram {margin-top:9px;min-height:0}
+.tcp-lab .tcp-wire:not(.tcp-current) {opacity:.78}
+.tcp-lab .tcp-current .tcp-wire-label {fill:#fff}
+@media(max-width:555px){
+  .tcp-live-head,.pkt-transfer {font-size:.82rem;padding:8px 10px}
+  .tcp-live svg text,.tcp-lab .tcp-wire-label {font-size:17px}
+  .tcp-live .nl-token text {font-size:15px}
+  .pkt-map .pkt-sv-name {font-size:21px}
+  .pkt-map .pkt-sv-meta {font-size:17px}
+}
+.tcp-lab .tcp-highlight {outline:2px solid #fff;outline-offset:-2px}
+@media(max-width:500px){
+  .tcp-lab .tcp-setup {grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+  .tcp-lab .tcp-setup select {padding-inline:4px}
+}

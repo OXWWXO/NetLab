@@ -1,3 +1,5 @@
+import {createReplay,animateLinks} from './replay.js'
+
 // NetLab · IPv4 hop replay. Pure in-memory teaching model. No network calls.
 export const PACKET_SCENARIOS = Object.freeze({
   cross: { label: '跨子网往返', ttl: 64, blurb: '两个路由器，三段以太网：目的 IP 一路不变，下一跳 MAC 随链路改变。' },
@@ -97,42 +99,62 @@ export function simulatePackets(scenario='cross',options={}) {
 const kindLabel = {start:'起点',route:'路由查表',cache:'缓存',arp:'ARP',frame:'IPv4 帧',receive:'本机交付',forward:'IP 转发',drop:'丢弃',reply:'构造报文',done:'终点'};
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function stageSvg(model,e){
-  const local=model.scenario==='local', W=600, pos=local?[68,300,532]:[57,219,381,543];
-  const active=new Set(e.active), wire=Boolean(e.ethernet), warn=e.kind==='drop', accent=warn?'#ff9c83':e.kind==='arp'?'#c3a7ff':'#63e9c6';
-  const draw=(d,on=false)=>'<path d="'+d+'" fill="none" stroke="'+(on?accent:'#405468')+'" stroke-width="'+(on?3:2)+'" stroke-linecap="round" stroke-linejoin="round"/>';
-  const textEl=(x,y,value,cls='')=>'<text class="'+cls+'" x="'+x+'" y="'+y+'" text-anchor="middle">'+esc(value)+'</text>';
-  let lines='',pulse='';
-  const ball=d=>'<circle class="pkt-moving" r="4" fill="'+accent+'"><animateMotion path="'+d+'" dur="1.25s" repeatCount="indefinite"/></circle>';
+  const local=model.scenario==='local', pos=local?[68,300,532]:[57,219,381,543]
+  const active=new Set(e.active), wire=Boolean(e.ethernet)
+  const accent=e.kind==='drop'||e.ip?.icmp.type===11?'#ff978a':
+    e.arp||e.kind==='cache'?'#c5afff':e.ip?.icmp.type===0?'#7dbbff':'#69f4c6'
+  const node=id=>model.nodes.find(n=>n.id===id)
+  const xFor=id=>pos[model.nodes.findIndex(n=>n.id===id)]
+  const label=(x,y,value,cls='pkt-sv-meta')=>`<text class="${cls}" x="${x}" y="${y}" text-anchor="middle">${esc(value)}</text>`
+  const line=d=>`<path d="${d}" fill="none" stroke="#415673" stroke-width="2.5" stroke-linejoin="round"/>`
+  let cables='',tokens=''
   if(local){
-    lines+=draw('M '+pos[0]+' 101 H '+pos[2],wire && e.to.length>1);
-    pos.forEach((x,i)=>{lines+=draw('M '+x+' 84 V 101',wire && active.has(model.nodes[i].id));});
-    if(wire)for(const to of e.to){
-      const x=pos[model.nodes.findIndex(n=>n.id===e.from)],xx=pos[model.nodes.findIndex(n=>n.id===to)];
-      const d='M '+x+' 83 V 101 H '+xx+' V 83';
-      if(e.to.length===1) lines+=draw(d,true); pulse+=ball(d);
-    }
-    lines+=textEl(300,128,'共享以太网 A · 192.0.2.0/24','pkt-sv-meta');
+    cables=line('M68 132H532')+pos.map(x=>line(`M${x} 92V132`)).join('')+
+      label(300,162,'共享以太网 A · 192.0.2.0/24')
   }else{
-    const lans=['A','B','C'];
     for(let i=0;i<3;i++){
-      const a=pos[i]+22,b=pos[i+1]-22, y=68, on=wire&&e.lan===lans[i];
-      lines+=draw('M '+a+' '+y+' H '+b,on);
-      lines+=textEl((a+b)/2,54,'LAN '+lans[i],'pkt-sv-meta');
-      if(on){
-        const rev=e.from===model.nodes[i+1].id; pulse+=ball('M '+(rev?b:a)+' '+y+' H '+(rev?a:b));
-        const m=(a+b)/2, dir=rev?-1:1;
-        lines+='<path d="M '+(m-dir*5)+' 63 L '+(m+dir)+' 68 L '+(m-dir*5)+' 73" fill="none" stroke="'+accent+'" stroke-width="2"/>';
-      }
+      cables+=line(`M${pos[i]} 85H${pos[i+1]}`)+label(pos[i]+81,63,'LAN '+ 'ABC'[i])
     }
   }
-  const nodes=model.nodes.map((n,i)=>{
-    const x=pos[i],y=68,on=active.has(n.id),stroke=on?accent:'#8ba0b5';
-    const host='<rect x="-10" y="-9" width="20" height="14" rx="2"/><path d="M -4 9 H 4 M 0 6 V 9"/>';
-    const rtr='<path d="M -10 -5 H 7 m -3 -3 3 3 -3 3 M 10 5 H -7 m 3 -3 -3 3 3 3"/>';
-    return '<g transform="translate('+x+' '+y+')"><rect x="-20" y="-18" width="40" height="36" rx="7" fill="'+(on?'#1b333c':'#172434')+'" stroke="'+stroke+'" stroke-width="'+(on?2:1)+'"/><g fill="none" stroke="'+stroke+'" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">'+(n.role==='host'?host:rtr)+'</g></g>'+textEl(x,34,n.name,'pkt-sv-name')+(local?'':textEl(x,108,n.id==='H1'?n.interfaces[0].ip:n.id==='H2'?n.interfaces[0].ip:n.interfaces.length+' 个接口','pkt-sv-meta'));
-  }).join('');
-  return '<svg class="pkt-map" viewBox="0 0 '+W+' '+(local?143:130)+'" role="img" aria-label="'+esc('拓扑：'+model.nodes.map(n=>n.name).join('、')+'。此步骤：'+e.title)+'">'+lines+nodes+pulse+'</svg>';
+  if(wire) for(const target of e.to){
+    const a=xFor(e.from),b=xFor(target),sign=Math.sign(b-a)
+    const path=local?`M${a} 107V132H${b}V108`:`M${a+sign*24} 85H${b-sign*31}`
+    const mid=(a+b)/2
+    cables+=`<path d="${path}" stroke="currentColor" fill="none" stroke-width="3" opacity=".4"/>
+      <path transform="translate(${mid} ${local?132:85}) scale(${sign} 1)" d="M-5 -6L3 0 -5 6" stroke="currentColor" fill="none" stroke-width="2.5"/>`
+    tokens+=`<g data-flight><path d="${path}" pathLength="1" class="nl-trail"/>
+      <g class="nl-token"><rect x="-12" y="-8" width="24" height="16" rx="4"/>
+        <path d="M-9 -5L0 1 9 -5" fill="none" stroke="#102034" stroke-width="2"/></g></g>`
+  }
+  const devices=model.nodes.map((n,i)=>{
+    const host=n.role==='host',on=active.has(n.id)
+    const icon=host?'<path d="M-12 -10h24V6h-24zM0 6v5m-7 0H7"/>':
+      '<path d="M-12 -5H10m-5 -5 5 5-5 5M12 5H-10m5 -5-5 5 5 5"/>'
+    const pulse=wire?e.to.includes(n.id):on
+    return `<g transform="translate(${pos[i]} 85)">
+      ${pulse?'<circle class="nl-pulse"/>':''}
+      <g style="color:${on?accent:'#8da6c9'}">
+        <rect x="-23" y="-22" width="46" height="44" rx="${host?9:20}" fill="#142235" stroke="currentColor" stroke-width="1.6"/>
+        <rect x="-20" y="-19" width="40" height="38" rx="${host?7:18}" fill="currentColor" opacity="${on ? .19 : .04}"/>
+        <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">${icon}</g>
+      </g>
+      ${label(0,-39,n.name,'pkt-sv-name')}
+      ${local?'':label(0,53,host?n.interfaces[0].ip:n.interfaces.length+' 个接口')}
+      ${on&&e.kind==='drop'?'<circle cx="18" cy="-16" r="11" fill="#ff978a"/><path d="M14 -20l8 8m0-8-8 8" stroke="#311417" stroke-width="2.5"/>':''}
+    </g>`
+  }).join('')
+  const route=[node(e.from).name,...(wire?[e.to.map(id=>node(id).name).join('、')]:[])].join(' → ')
+  const detail=e.arp?(e.arp.operation===1?'ARP 广播':'ARP 应答'):
+    e.kind==='forward'||e.kind==='drop'?'TTL '+(e.kind==='drop'?'1 → 0':(e.ip.ttl+1)+' → '+e.ip.ttl):
+    e.ip?e.ip.icmp.name+' · TTL '+e.ip.ttl:kindLabel[e.kind]
+  return `<div class="pkt-stage" style="--tone:${accent}">
+    <svg class="pkt-map" viewBox="0 0 600 ${local?185:166}" role="img" aria-label="${esc(route+'，'+e.title)}">
+      ${cables}${devices}${tokens}
+    </svg>
+    <div class="pkt-transfer"><strong>${esc(route)}</strong><span>${esc(detail)}</span></div>
+  </div>`
 }
+
 function fieldGroup(title,pairs,tone=''){
   return '<section class="pkt-fieldgroup '+tone+'"><h4>'+esc(title)+'</h4><dl>'+pairs.map(([a,b])=>'<div><dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd></div>').join('')+'</dl></section>';
 }
@@ -166,10 +188,12 @@ export function mountPackets(root){
   const fields=Object.fromEntries(['kind','map','blurb','step','scope','title','detail','fields','count','timeline','cacheN','cache'].map(id=>[id,find(id)]));
   const controls=Object.fromEntries(['scenario','ttl','warm','seek','speed'].map(id=>[id,find(id,'c')]));
   const buttons=Object.fromEntries(['prev','next','play','reset'].map(id=>[id,find(id,'a')]));
-  controls.ttl.value='64'; let model=simulatePackets(), step=0,timer=null,closed=false;
-  function stop(){if(timer!==null){clearInterval(timer);timer=null;}}
-  function paint(updateList=false){
-    const es=model.events,e=es[step]; controls.seek.value=String(step);controls.seek.max=String(es.length-1);
+  controls.ttl.value='64'; let model=simulatePackets(), step=0, updateList=true;
+  const replay=createReplay({speed:controls.speed,button:buttons.play,last:()=>model.events.length-1,
+    replayLabel:'重新播放',show:paint});
+  function paint(i){
+    step=i;
+    const es=model.events,e=es[step]; controls.seek.max=String(es.length-1);controls.seek.value=String(step);
     controls.seek.setAttribute('aria-valuetext','第 '+(step+1)+' 步：'+e.title);
     fields.kind.textContent=kindLabel[e.kind];
     fields.kind.dataset.kind=e.kind; fields.map.innerHTML=stageSvg(model,e);
@@ -179,8 +203,6 @@ export function mountPackets(root){
     fields.scope.textContent=e.ethernet?'链路帧 · Ethernet '+e.lan:'节点内部事件';
     fields.title.textContent=e.title; fields.detail.textContent=e.detail; fields.fields.innerHTML=inspect(e,model);
     buttons.prev.disabled=step===0;buttons.next.disabled=step===es.length-1;
-    buttons.play.textContent=timer!==null?'暂停':step===es.length-1?'重新播放':'播放';
-    buttons.play.setAttribute('aria-pressed',String(timer!==null));
     fields.cacheN.textContent=String(e.cache.length)+' 条';
     fields.cache.innerHTML=e.cache.length?e.cache.map(a=>'<div><b>'+esc(a.node)+' · '+esc(a.port)+'</b><code>'+esc(a.ip)+'</code><code>'+esc(a.mac)+'</code></div>').join(''):'<p>尚未学习邻居的 MAC 地址。</p>';
     if(updateList){ fields.count.textContent=es.length+' 步'; fields.timeline.innerHTML=es.map((ev,i)=>'<li><button type="button" data-i="'+i+'"><small>'+fmt(i+1)+'</small><span>'+esc(ev.title)+'</span><i>'+esc(kindLabel[ev.kind])+'</i></button></li>').join(''); }
@@ -191,22 +213,23 @@ export function mountPackets(root){
       const top=cur.getBoundingClientRect().top-sc.getBoundingClientRect().top+sc.scrollTop;
       if(top<sc.scrollTop+2||top+cur.offsetHeight>sc.scrollTop+sc.clientHeight-2)sc.scrollTop=Math.max(0,top-sc.clientHeight*.35);
     }
+    updateList=false;
+    return animateLinks(fields.map);
   }
   function reset(scChange=false){
-    stop();
     if(scChange)controls.ttl.value=String(PACKET_SCENARIOS[controls.scenario.value].ttl);
     model=simulatePackets(controls.scenario.value,{ttl:Number(controls.ttl.value),warmCache:controls.warm.value==='yes'});
-    step=0;paint(true);
+    updateList=true;
+    replay.jump(0);
   }
-  function jump(i){stop();step=Math.max(0,Math.min(model.events.length-1,i));paint();}
-  function start(){stop();if(step===model.events.length-1)step=0;timer=setInterval(()=>{if(closed){stop();return;}step++;if(step>=model.events.length-1)stop();paint();},Number(controls.speed.value));paint();}
+  const jump=replay.jump;
   const onClick=ev=>{
     const el=ev.target.closest('button');if(!el || !host.contains(el))return;
     if(el.hasAttribute('data-i'))return jump(Number(el.dataset.i));
-    switch(el.dataset.a){case 'prev':jump(step-1);break;case 'next':jump(step+1);break;case 'reset':jump(0);break;case 'play':if(timer!==null){stop();paint();}else start();break;}
+    switch(el.dataset.a){case 'prev':jump(step-1);break;case 'next':jump(step+1);break;case 'reset':jump(0);break;case 'play':replay.toggle();break;}
   };
-  const onChange=ev=>{if(ev.target===controls.scenario)reset(true);else if(ev.target===controls.ttl || ev.target===controls.warm)reset();else if(ev.target===controls.speed&&timer!==null)start();};
+  const onChange=ev=>{if(ev.target===controls.scenario)reset(true);else if(ev.target===controls.ttl || ev.target===controls.warm)reset();};
   const onInput=ev=>{if(ev.target===controls.seek)jump(Number(ev.target.value));};
-  host.addEventListener('click',onClick);host.addEventListener('change',onChange);host.addEventListener('input',onInput);paint(true);
-  return ()=>{closed=true;stop();host.removeEventListener('click',onClick);host.removeEventListener('change',onChange);host.removeEventListener('input',onInput);host.remove();};
+  host.addEventListener('click',onClick);host.addEventListener('change',onChange);host.addEventListener('input',onInput);jump(0);
+  return ()=>{replay.stop();host.removeEventListener('click',onClick);host.removeEventListener('change',onChange);host.removeEventListener('input',onInput);host.remove();};
 }

@@ -1,3 +1,5 @@
+import {createReplay,animateLinks} from './replay.js'
+
 /**
  * An in-memory deterministic TCP teaching model. No network calls.
  * Sequence space is byte-based. Fixed MSS/rwnd, immediate ACKs, no cwnd/SACK.
@@ -109,6 +111,47 @@ export function simulateTcp(opts={}) {
 const q1=(r,s)=>r.querySelector(s)
 const h=e=>String(e).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const tags={start:'准备',send:'发送',retransmit:'重传','send-ack':'确认','drop-ack':'丢失','drop-data':'丢失',buffer:'缓存',deliver:'接收','duplicate-data':'重复',advance:'滑动','dup-ack':'重复 ACK','old-ack':'旧 ACK',timeout:'超时',fast:'快速重传',done:'完成'}
+// Each packet is launched and later resolved by separate simulator events.
+function liveTcp(f){
+  const p=f.packets.find(packet=>packet.id===f.active)
+  const ack=p?.dir==='ack', lost=p?.status==='lost', inFlight=p?.status==='flight'
+  const moving=p && f.kind!=='fast'
+  const tone=lost||f.kind==='timeout'?'#ff978a':p?.retry||f.kind==='fast'?'#ffca79':ack?'#c5afff':'#69f4c6'
+  const label=p ? ack?'ACK '+p.ack:'DATA #'+p.number : tags[f.kind]
+  const count=f.packets.filter(packet=>packet.status==='flight').length
+  const y=ack?89:45
+  const start=inFlight?(ack?397:123):260
+  const end=inFlight?260:lost?(ack?205:315):(ack?123:397)
+  const token=moving?`<g data-flight>
+    <path d="M${start} ${y} H${end}" pathLength="1" class="nl-trail"/>
+    <g class="nl-token">
+      <rect x="-44" y="-13" width="88" height="26" rx="7"/>
+      <text y="5" text-anchor="middle">${label}</text>
+    </g>
+  </g>`:''
+  const station=(x,side,name)=>`<g transform="translate(${x} 67)">
+    ${moving&&!inFlight&&!lost&&ack===(side==='S')?'<circle class="nl-pulse"/>':''}
+    <rect x="-30" y="-33" width="60" height="66" rx="12" fill="#17273b" stroke="#48617e"/>
+    <path d="M-12 -19h24v15h-24zM0 -4v5m-7 0H7" fill="none" stroke="#a6caef" stroke-width="2"/>
+    <text y="22" text-anchor="middle" fill="#eaf3fa" font-size="14">${name}</text></g>`
+  return `<div class="tcp-live" style="--tone:${tone}">
+    <div class="tcp-live-head"><strong>${h(f.title)}</strong><span>在途 ${count}</span></div>
+    <svg viewBox="0 0 520 130" role="img" aria-label="${h(f.title)}，在途 ${count} 份报文">
+      <g fill="none" stroke-width="2">
+        <path stroke="#32685f" d="M73 45H447m-9 -6 9 6-9 6"/>
+        <path stroke="#5c4d86" d="M447 89H73m9 -6-9 6 9 6"/>
+      </g>
+      <g font-size="13" text-anchor="middle" font-family="var(--nl-mono)">
+        <text x="260" y="21" fill="#69f4c6">DATA → ${p&&!ack?'SEQ '+p.seq:'数据段'}</text>
+        <text x="260" y="119" fill="#c5afff">← ACK · 累计确认</text>
+      </g>
+      ${station(42,'S','发送端')}${station(478,'R','接收端')}
+      ${token}
+      ${lost?`<path class="tcp-cross" d="M${end+(ack?-63:53)} ${y-5}l10 10m0-10-10 10" stroke="currentColor" stroke-width="3"/>`:''}
+    </svg>
+  </div>`
+}
+
 let mounts=0
 export function mountTcp(root) {
   const uid='tcp'+(++mounts), id=s=>uid+'-'+s
@@ -123,19 +166,19 @@ export function mountTcp(root) {
   <label class="tcp-speed">速度<select><option value="1300">0.5×</option><option value="650" selected>1×</option><option value="325">2×</option><option value="160">4×</option></select></label></div>
   <div class="tcp-scrub"><label for="${id('seek')}">事件进度</label><input type="range" id="${id('seek')}" min="0" step="1" value="0"><output></output></div></div>
   <div class="tcp-workbench"><div class="tcp-main">
-    <div class="tcp-panel tcp-chart"><div class="tcp-heading"><h3>报文时序</h3><span class="tcp-tick"></span></div><div class="tcp-diagram"></div><div class="tcp-legend"><span><i class="tcp-k-data"></i>DATA</span><span><i class="tcp-k-ack"></i>ACK</span><span><i class="tcp-k-loss"></i>丢失</span></div></div>
+    <div class="tcp-panel tcp-chart"><div class="tcp-heading"><h3>双向传输</h3><span class="tcp-tick"></span></div><div class="tcp-stage"></div></div>
     <div class="tcp-panel tcp-window"><div class="tcp-heading"><h3>滑动窗口</h3><span>每格 = 1 MSS</span></div><div class="tcp-byte"></div></div>
+    <div class="tcp-panel"><h3>报文时序</h3><div class="tcp-diagram"></div><div class="tcp-legend"><span><i class="tcp-k-data"></i>DATA</span><span><i class="tcp-k-ack"></i>ACK</span><span><i class="tcp-k-loss"></i>丢失</span></div></div>
   </div><aside class="tcp-side">
     <div class="tcp-panel tcp-explain"><div class="tcp-eyebrow">THIS STEP</div><span class="tcp-tag"></span><h3 class="tcp-title"></h3><p class="tcp-detail"></p><label class="tcp-index">跳到事件<select class="tcp-jump"></select></label></div>
     <div class="tcp-panel tcp-stats"><div class="tcp-heading"><h3>连接状态</h3></div><dl></dl></div>
   </aside></div>
-  <details class="tcp-panel tcp-notes"><summary>这和真实 TCP 有哪些区别？</summary><p>只模拟已建立连接的单向字节流。首个数据字节 Seq=1001；ACK n 表示下一期望字节为 n。接收端缓存窗口内乱序段，连续数据立即交付应用，通告固定跨度。无延迟 ACK、SACK、拥塞窗口和拥塞控制。每方向固定延时为 1 个仿真时间单位；初始 RTO=6，超时后指数退避，不估算 RTT。三次重复 ACK 仅在对应场景启用。时序图展示最近活动的至多 7 个报文，纵向排布并非真实时间比例。</p>
+  <details class="tcp-panel tcp-notes"><summary>这和真实 TCP 有哪些区别？</summary><p>只模拟已建立连接的单向字节流。首个数据字节 Seq=1001；ACK n 表示下一期望字节为 n。接收端缓存窗口内乱序段，连续数据立即交付应用，通告固定跨度。无延迟 ACK、SACK、拥塞窗口和拥塞控制。每方向固定延时为 1 个仿真时间单位；初始 RTO=6，超时后指数退避，不估算 RTT。三次重复 ACK 仅在对应场景启用。上方动画分开发送和抵达两个事件，中点表示在途，不代表真实距离。时序图展示最近活动的至多 7 个报文，纵向排布并非真实时间比例。</p>
   <p class="tcp-refs">协议参考：<a href="https://www.rfc-editor.org/rfc/rfc9293.html" target="_blank" rel="noreferrer">RFC 9293</a> · <a href="https://www.rfc-editor.org/rfc/rfc6298.html" target="_blank" rel="noreferrer">RFC 6298</a> · <a href="https://www.rfc-editor.org/rfc/rfc5681.html" target="_blank" rel="noreferrer">RFC 5681</a></p></details></section>`
   const el=sel=>q1(root,sel), c={sc:el('.tcp-scenario'),win:el('.tcp-win'),n:el('.tcp-n'),mss:el('.tcp-mss'),speed:el('.tcp-speed select'),seek:el('.tcp-scrub input'),out:el('.tcp-scrub output'),prev:el('.tcp-prev'),play:el('.tcp-play'),next:el('.tcp-next'),reset:el('.tcp-reset')}
-  let sim,idx=0,timer=null
-  function pause(){if(timer!==null)clearInterval(timer);timer=null;c.play.textContent=sim&&idx===sim.frames.length-1?'重播':'播放'}
-  function play(){if(timer!==null){pause();return} if(idx===sim.frames.length-1)idx=0
-    timer=setInterval(()=>{if(idx<sim.frames.length-1)idx++;if(idx===sim.frames.length-1)pause();render()},+c.speed.value);render()}
+  let sim,idx=0
+  const replay=createReplay({speed:c.speed,button:c.play,last:()=>sim.frames.length-1,
+    show(i){idx=i;return render()}})
   function diagram(f,cfg){
     const active=f.active
     // Keep recent activity, not just recent transmissions: late ACKs/losses remain visible.
@@ -157,6 +200,7 @@ export function mountTcp(root) {
   function render(){
     const f=sim.frames[idx],g=sim.config,tot=sim.frames.length
     el('.tcp-tick').textContent='仿真时刻 t = '+f.time
+    el('.tcp-stage').innerHTML=liveTcp(f)
     el('.tcp-diagram').innerHTML=diagram(f,g)
     el('.tcp-tag').textContent=tags[f.kind]??f.kind
     el('.tcp-tag').dataset.kind=f.kind
@@ -165,23 +209,26 @@ export function mountTcp(root) {
     el('.tcp-stats dl').innerHTML=[
       ['最早未确认 · UNA',f.una],['下个可发序号 · NXT',f.nxt],['接收方期望 · RCV.NXT',f.rcv],['已发未确认',f.nxt-f.una+' B'],['定时器',f.deadline===null?'已停止':'t='+f.deadline+' 到期'],['重传 / 超时',f.counts.retransmits+' / '+f.counts.timeouts]
     ].map(([k,v])=>'<div><dt>'+h(k)+'</dt><dd>'+h(v)+'</dd></div>').join('')
+    const current=f.packets.find(p=>p.id===f.active)
     const sCells=[],rCells=[]
     for(let k=0;k<g.segments;k++){
       const sq=BASE+k*g.mss, s=sq<f.una?'acked':sq<f.nxt?'out':sq<f.una+g.win?'ready':'closed'
       const r=sq<f.rcv?'acked':f.buffered.includes(sq)?'buffer':'closed'
       const labels={acked:'已确认或已交付',out:'已发未确认',ready:'窗口内可发',closed:'未发送或未收到',buffer:'乱序缓存'}
-      const item=state=>`<span class="tcp-cell tcp-cell-${state}" title="段 ${k+1}：字节 ${sq}–${sq+g.mss-1}，${labels[state]}">${k+1}</span>`
-      sCells.push(item(s));rCells.push(item(r))
+      const item=(state,highlight)=>`<span class="tcp-cell tcp-cell-${state}${highlight?' tcp-highlight':''}" title="段 ${k+1}：字节 ${sq}–${sq+g.mss-1}，${labels[state]}">${k+1}</span>`
+      const data=current?.dir==='data' && current.seq===sq
+      const newlyAcked=f.kind==='advance' && sq>=sim.frames[idx-1].una && sq<f.una
+      sCells.push(item(s,data||newlyAcked))
+      rCells.push(item(r,data && current.status==='delivered'))
     }
     el('.tcp-byte').innerHTML=`<div class="tcp-striplabel">发送方 <b>[${f.una}, ${f.una+g.win})</b></div><div class="tcp-cells">${sCells.join('')}</div><div class="tcp-striplabel">接收方 <b>下一期望字节 ${f.rcv}</b></div><div class="tcp-cells">${rCells.join('')}</div><div class="tcp-cell-key"><span data-c="acked">已确认 / 已交付</span><span data-c="out">已发未确认</span><span data-c="ready">可发送</span><span data-c="buf">乱序缓存</span></div>`
     el('.tcp-jump').value=idx;c.prev.disabled=idx===0;c.next.disabled=idx===tot-1;c.seek.max=tot-1;c.seek.value=idx;c.out.value=(idx+1)+' / '+tot;c.seek.setAttribute('aria-valuetext','第 '+(idx+1)+' 步，共 '+tot+' 步，'+f.title)
-    c.play.textContent=timer!==null?'暂停':idx===tot-1?'重播':'播放'
+    return animateLinks(el('.tcp-stage'))
   }
-  function rebuild(){pause();sim=simulateTcp({scenario:c.sc.value,windowSize:c.win.value,segments:c.n.value,mss:c.mss.value});idx=0;el('.tcp-jump').innerHTML=sim.frames.map((f,i)=>'<option value="'+i+'">'+(i+1)+'. '+h(f.title)+'</option>').join('');el('.tcp-hint').textContent=SCENARIOS[sim.config.scenario][1];render()}
+  function rebuild(){sim=simulateTcp({scenario:c.sc.value,windowSize:c.win.value,segments:c.n.value,mss:c.mss.value});idx=0;el('.tcp-jump').innerHTML=sim.frames.map((f,i)=>'<option value="'+i+'">'+(i+1)+'. '+h(f.title)+'</option>').join('');el('.tcp-hint').textContent=SCENARIOS[sim.config.scenario][1];replay.jump(0)}
   for(const s of [c.sc,c.win,c.n,c.mss])listen(s,'change',rebuild)
-  const move=n=>{pause();idx=Math.max(0,Math.min(n,sim.frames.length-1));render()}
-  listen(el('.tcp-jump'),'change',e=>move(+e.target.value));listen(c.prev,'click',()=>move(idx-1));listen(c.next,'click',()=>move(idx+1));listen(c.reset,'click',()=>move(0));listen(c.seek,'input',()=>move(+c.seek.value));listen(c.play,'click',play)
-  listen(c.speed,'change',()=>{if(timer!==null){pause();play()}})
+  const move=replay.jump
+  listen(el('.tcp-jump'),'change',e=>move(+e.target.value));listen(c.prev,'click',()=>move(idx-1));listen(c.next,'click',()=>move(idx+1));listen(c.reset,'click',()=>move(0));listen(c.seek,'input',()=>move(+c.seek.value));listen(c.play,'click',replay.toggle)
   rebuild()
-  return ()=>{pause();ac.abort()}
+  return ()=>{replay.stop();ac.abort()}
 }
