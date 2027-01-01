@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 106" width="920" height="106" role="img" aria-labelledby="title">
+  <title id="title">编辑拓扑 → 路由仿真 → 事件序列 → 逐帧回放</title>
+  <rect width="920" height="106" rx="14" fill="#f4f7fa"/>
+  <g fill="none" stroke="#08695e" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M211 53 H227.5 V53 H244 m-6 -5 6 5 -6 5"/>
+    <path d="M441 53 H457.5 V53 H474 m-6 -5 6 5 -6 5"/>
+    <path d="M671 53 H687.5 V53 H704 m-6 -5 6 5 -6 5"/>
+  </g>
+  <g font-family="system-ui, Microsoft YaHei, PingFang SC, sans-serif" font-weight="600" font-size="18" text-anchor="middle">
+    <rect x="19" y="24" width="192" height="58" rx="9" stroke="#08695e" fill="white"/>
+    <text x="115" y="59" fill="#173145">编辑拓扑</text>
+    <rect x="249" y="24" width="192" height="58" rx="9" stroke="#08695e" fill="white"/>
+    <text x="345" y="59" fill="#173145">路由仿真</text>
+    <rect x="479" y="24" width="192" height="58" rx="9" stroke="#08695e" fill="white"/>
+    <text x="575" y="59" fill="#173145">事件序列</text>
+    <rect x="709" y="24" width="192" height="58" rx="9" stroke="#08695e" fill="#08695e"/>
+    <text x="805" y="59" fill="white">逐帧回放</text>
+  </g>
+</svg>
