@@ -1,74 +1,100 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360">
   <defs>
     <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
-      <circle cx="2" cy="2" r="1" fill="#1e3144"/>
+      <circle cx="2" cy="2" r="1.1" fill="#1e3554"/>
     </pattern>
-    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#62ebc7"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050b18"/>
+      <stop offset="55%" stop-color="#0a162c"/>
+      <stop offset="100%" stop-color="#131036"/>
+    </linearGradient>
+    <radialGradient id="gCyan" cx="76%" cy="52%" r="36%">
+      <stop offset="0%" stop-color="#00f5d4" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#00f5d4" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gViolet" cx="88%" cy="22%" r="28%">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pathGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#00f5d4"/>
+      <stop offset="52%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="titleGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#00f5d4"/>
       <stop offset="100%" stop-color="#38bdf8"/>
     </linearGradient>
+    <filter id="bloom" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
   </defs>
-  <rect width="1280" height="360" fill="#0b1321"/>
-  <rect x="20" y="20" width="1240" height="320" rx="4" fill="url(#dots)" stroke="#26394d" stroke-width="1.5"/>
+
+  <rect width="1280" height="360" fill="url(#bg)"/>
+  <rect width="1280" height="360" fill="url(#gCyan)"/>
+  <rect width="1280" height="360" fill="url(#gViolet)"/>
+  <rect x="20" y="20" width="1240" height="320" rx="6" fill="url(#dots)" stroke="#2d4a6e" stroke-width="1.5"/>
 
   <!-- Left typography -->
   <g transform="translate(88 92)">
-    <rect x="0" y="0" width="10" height="10" rx="2" fill="#62ebc7"/>
-    <text x="22" y="10" fill="#62ebc7" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="17" font-weight="700" letter-spacing="2.2">03  /  COMPUTER NETWORKS</text>
-    <text x="0" y="108" fill="#f1f7fb" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="82" font-weight="800" letter-spacing="-2.5">Net<tspan fill="#62ebc7">Lab</tspan></text>
-    <text x="0" y="164" fill="#b4c8d8" font-family="'Microsoft YaHei','PingFang SC',sans-serif" font-size="25" font-weight="600" letter-spacing="2">交互式计算机<tspan fill="#62ebc7">网络</tspan>教学实验室</text>
+    <rect x="0" y="0" width="10" height="10" rx="2" fill="#00f5d4" filter="url(#bloom)"/>
+    <text x="22" y="10" fill="#5ffce2" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="17" font-weight="700" letter-spacing="2.2">03  /  COMPUTER NETWORKS</text>
+    <text x="0" y="110" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="84" font-weight="800" letter-spacing="-2.5">Net<tspan fill="url(#titleGrad)">Lab</tspan></text>
+    <text x="0" y="166" fill="#cddced" font-family="'Microsoft YaHei','PingFang SC',sans-serif" font-size="25" font-weight="700" letter-spacing="2">交互式计算机<tspan fill="#00f5d4">网络</tspan>教学实验室</text>
   </g>
 
   <!-- Right network topology illustration -->
-  <g transform="translate(690 48)" stroke-linecap="round" stroke-linejoin="round">
-    <!-- Subtle guide crosshairs -->
-    <line x1="20" y1="132" x2="490" y2="132" stroke="#1e3144" stroke-dasharray="4 6"/>
-    <line x1="255" y1="18" x2="255" y2="246" stroke="#1e3144" stroke-dasharray="4 6"/>
+  <g transform="translate(682 48)" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="20" y1="132" x2="496" y2="132" stroke="#1e3554" stroke-dasharray="4 6"/>
+    <line x1="258" y1="14" x2="258" y2="250" stroke="#1e3554" stroke-dasharray="4 6"/>
 
-    <!-- Inactive links -->
-    <path d="M84 132 L188 64 L334 64 L436 132" fill="none" stroke="#2f4a60" stroke-width="3"/>
-    <path d="M188 64 L255 132 L334 64" fill="none" stroke="#2f4a60" stroke-width="2.5"/>
-    <path d="M188 200 L255 132 L334 200" fill="none" stroke="#2f4a60" stroke-width="2.5" stroke-dasharray="6 6"/>
+    <!-- High-cost / failed backup path -->
+    <path d="M84 132 L188 64 L334 64 L442 132" fill="none" stroke="#475569" stroke-width="3"/>
+    <path d="M188 64 L258 132 L334 64" fill="none" stroke="#fb7185" stroke-width="2.6" stroke-dasharray="6 6" opacity="0.85"/>
+    <path d="M188 200 L258 132 L334 200" fill="none" stroke="#3b5a7c" stroke-width="2.5"/>
 
-    <!-- Active shortest path (OSPF) -->
-    <path d="M84 132 L188 200 L334 200 L436 132" fill="none" stroke="url(#glow)" stroke-width="4.5"/>
-    <!-- Animated-look packet pills -->
-    <rect x="122" y="159" width="20" height="10" rx="5" fill="#62ebc7" transform="rotate(33 132 164)"/>
-    <rect x="250" y="195" width="22" height="10" rx="5" fill="#62ebc7"/>
-    <rect x="372" y="160" width="20" height="10" rx="5" fill="#38bdf8" transform="rotate(-33 382 165)"/>
+    <!-- Cut/fault marker -->
+    <circle cx="296" cy="98" r="10" fill="#2b0f1c" stroke="#fb7185" stroke-width="2"/>
+    <path d="M292 94 l8 8 m0 -8 l-8 8" stroke="#fb7185" stroke-width="2"/>
+
+    <!-- Active glowing shortest path -->
+    <path d="M84 132 L188 200 L334 200 L442 132" fill="none" stroke="url(#pathGrad)" stroke-width="5" filter="url(#bloom)"/>
+
+    <!-- Packet pills -->
+    <rect x="122" y="159" width="22" height="10" rx="5" fill="#00f5d4" transform="rotate(33 133 164)"/>
+    <rect x="247" y="195" width="24" height="10" rx="5" fill="#38bdf8"/>
+    <rect x="378" y="160" width="22" height="10" rx="5" fill="#c084fc" transform="rotate(-33 389 165)"/>
 
     <!-- Cost labels -->
-    <text x="126" y="88" fill="#5e798f" font-family="ui-monospace,Consolas,monospace" font-size="14">cost 5</text>
-    <text x="242" y="54" fill="#5e798f" font-family="ui-monospace,Consolas,monospace" font-size="14">cost 5</text>
-    <text x="116" y="186" fill="#62ebc7" font-family="ui-monospace,Consolas,monospace" font-size="13" font-weight="700">1</text>
-    <text x="256" y="222" fill="#62ebc7" font-family="ui-monospace,Consolas,monospace" font-size="13" font-weight="700">1</text>
-    <text x="394" y="186" fill="#38bdf8" font-family="ui-monospace,Consolas,monospace" font-size="13" font-weight="700">1</text>
+    <text x="122" y="88" fill="#819bb5" font-family="ui-monospace,Consolas,monospace" font-size="13" font-weight="700">cost 5</text>
+    <text x="240" y="52" fill="#819bb5" font-family="ui-monospace,Consolas,monospace" font-size="13" font-weight="700">cost 5</text>
+    <text x="114" y="188" fill="#00f5d4" font-family="ui-monospace,Consolas,monospace" font-size="13" font-weight="700">1</text>
+    <text x="255" y="224" fill="#38bdf8" font-family="ui-monospace,Consolas,monospace" font-size="13" font-weight="700">1</text>
+    <text x="398" y="188" fill="#c084fc" font-family="ui-monospace,Consolas,monospace" font-size="13" font-weight="700">1</text>
 
     <!-- Nodes -->
-    <g>
-      <circle cx="84" cy="132" r="24" fill="#102233" stroke="#62ebc7" stroke-width="3"/>
-      <text x="84" y="138" text-anchor="middle" fill="#eaf9f5" font-family="ui-monospace,Consolas,monospace" font-size="16" font-weight="700">A</text>
+    <circle cx="84" cy="132" r="25" fill="#07282b" stroke="#00f5d4" stroke-width="3.5" filter="url(#bloom)"/>
+    <text x="84" y="138" text-anchor="middle" fill="#e6fffb" font-family="ui-monospace,Consolas,monospace" font-size="17" font-weight="800">A</text>
 
-      <circle cx="188" cy="64" r="20" fill="#102030" stroke="#3c5870" stroke-width="2.5"/>
-      <text x="188" y="70" text-anchor="middle" fill="#90a8ba" font-family="ui-monospace,Consolas,monospace" font-size="15" font-weight="700">B</text>
+    <circle cx="188" cy="64" r="21" fill="#102038" stroke="#60a5fa" stroke-width="2.5"/>
+    <text x="188" y="70" text-anchor="middle" fill="#bfdbfe" font-family="ui-monospace,Consolas,monospace" font-size="15" font-weight="700">B</text>
 
-      <circle cx="334" cy="64" r="20" fill="#102030" stroke="#3c5870" stroke-width="2.5"/>
-      <text x="334" y="70" text-anchor="middle" fill="#90a8ba" font-family="ui-monospace,Consolas,monospace" font-size="15" font-weight="700">E</text>
+    <circle cx="334" cy="64" r="21" fill="#102038" stroke="#60a5fa" stroke-width="2.5"/>
+    <text x="334" y="70" text-anchor="middle" fill="#bfdbfe" font-family="ui-monospace,Consolas,monospace" font-size="15" font-weight="700">E</text>
 
-      <circle cx="255" cy="132" r="22" fill="#132535" stroke="#b6aaff" stroke-width="2.5"/>
-      <text x="255" y="138" text-anchor="middle" fill="#d9d2ff" font-family="ui-monospace,Consolas,monospace" font-size="15" font-weight="700">R</text>
+    <circle cx="258" cy="132" r="23" fill="#23143d" stroke="#c084fc" stroke-width="3" filter="url(#bloom)"/>
+    <text x="258" y="138" text-anchor="middle" fill="#f5e8ff" font-family="ui-monospace,Consolas,monospace" font-size="16" font-weight="800">R</text>
 
-      <circle cx="188" cy="200" r="20" fill="#102b2d" stroke="#62ebc7" stroke-width="3"/>
-      <text x="188" y="206" text-anchor="middle" fill="#eaf9f5" font-family="ui-monospace,Consolas,monospace" font-size="15" font-weight="700">C</text>
+    <circle cx="188" cy="200" r="21" fill="#072e2c" stroke="#00f5d4" stroke-width="3"/>
+    <text x="188" y="206" text-anchor="middle" fill="#e6fffb" font-family="ui-monospace,Consolas,monospace" font-size="15" font-weight="700">C</text>
 
-      <circle cx="334" cy="200" r="20" fill="#102b2d" stroke="#38bdf8" stroke-width="3"/>
-      <text x="334" y="206" text-anchor="middle" fill="#eaf9f5" font-family="ui-monospace,Consolas,monospace" font-size="15" font-weight="700">F</text>
+    <circle cx="334" cy="200" r="21" fill="#162140" stroke="#38bdf8" stroke-width="3"/>
+    <text x="334" y="206" text-anchor="middle" fill="#e0f2fe" font-family="ui-monospace,Consolas,monospace" font-size="15" font-weight="700">F</text>
 
-      <circle cx="436" cy="132" r="24" fill="#102736" stroke="#38bdf8" stroke-width="3"/>
-      <text x="436" y="138" text-anchor="middle" fill="#e6f5ff" font-family="ui-monospace,Consolas,monospace" font-size="16" font-weight="700">D</text>
-    </g>
+    <circle cx="442" cy="132" r="25" fill="#26133d" stroke="#c084fc" stroke-width="3.5" filter="url(#bloom)"/>
+    <text x="442" y="138" text-anchor="middle" fill="#ffffff" font-family="ui-monospace,Consolas,monospace" font-size="17" font-weight="800">D</text>
 
-    <!-- Corner metadata -->
-    <text x="492" y="248" text-anchor="end" fill="#526f86" font-family="ui-monospace,Consolas,monospace" font-size="12" letter-spacing="1.4">RIP · OSPF · TCP · CIDR · LPM</text>
+    <text x="498" y="250" text-anchor="end" fill="#7fa3c4" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="700" letter-spacing="1.4">RIP · OSPF · TCP · CIDR · LPM</text>
   </g>
 </svg>
