@@ -1,6 +1,10 @@
 # NetLab · 交互式计算机网络实验室
 
-**[在线体验 NetLab](https://oxwwxo.github.io/NetLab/)** · 无需安装，打开即可开始实验。
+[![NetLab tests](https://github.com/OXWWXO/NetLab/actions/workflows/test.yml/badge.svg)](https://github.com/OXWWXO/NetLab/actions/workflows/test.yml)
+[![Publish NetLab](https://github.com/OXWWXO/NetLab/actions/workflows/pages.yml/badge.svg)](https://github.com/OXWWXO/NetLab/actions/workflows/pages.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+**[在线体验 NetLab](https://oxwwxo.github.io/NetLab/)** · 无需安装，打开即可开始实验（配套：[CS408 Lab](https://github.com/OXWWXO/cs408-lab) · [Math Lab](https://github.com/OXWWXO/math-lab) · [NetScope](https://github.com/OXWWXO/netscope) · [全部项目 ↗](https://oxwwxo.github.io/)）。
 
 在浏览器里搭网络、改链路、制造丢包，再把过程逐帧倒回去看。面向计算机网络入门与 408 复习，界面为简体中文。
 

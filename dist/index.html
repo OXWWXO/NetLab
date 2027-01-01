@@ -6,6 +6,12 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#090d14">
   <meta name="description" content="NetLab 计算机网络交互实验室：拖动拓扑、切断链路，逐步观察 RIP、OSPF、TCP、数据包转发、CIDR 子网与最长前缀匹配。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="NetLab · 交互式计算机网络实验室">
+  <meta property="og:description" content="在浏览器里搭网络、改链路、制造丢包并逐帧回放，覆盖 RIP、OSPF、TCP、CIDR 与最长前缀匹配。">
+  <meta property="og:url" content="https://oxwwxo.github.io/NetLab/">
+  <meta name="twitter:card" content="summary">
+  <link rel="manifest" href="./manifest.json">
   <title>NetLab · 交互式计算机网络实验室</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%230e2828'/%3E%3Cpath d='M9 28V12l22 16V12' stroke='%235ce7c3' fill='none' stroke-width='3'/%3E%3Cg fill='%235ce7c3'%3E%3Ccircle cx='9' cy='12' r='3'/%3E%3Ccircle cx='31' cy='28' r='3'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="stylesheet" href="./base.css">
@@ -84,5 +90,6 @@
   </dialog>
   <script type="module" src="./app.js"></script>
   <script>if(location.protocol==='file:'){document.getElementById('nl-lab').innerHTML='<p class="nl-error">浏览器限制 file:// 模块加载。请按 README 在项目目录启动本地 HTTP 服务，再打开网页。</p>';}</script>
+<script>if ('serviceWorker' in navigator && location.protocol.startsWith('http')) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>

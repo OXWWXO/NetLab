@@ -1,0 +1,18 @@
+{
+  "name": "NetLab · 交互式计算机网络实验室",
+  "short_name": "NetLab",
+  "description": "可逐步回放的计算机网络教学实验室：RIP、OSPF、TCP、数据包转发、CIDR 子网与最长前缀匹配。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090d14",
+  "theme_color": "#090d14",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
