@@ -113,7 +113,7 @@ function stageSvg(model,e){
       label(300,162,'共享以太网 A · 192.0.2.0/24')
   }else{
     for(let i=0;i<3;i++){
-      cables+=line(`M${pos[i]} 85H${pos[i+1]}`)+label(pos[i]+81,63,'LAN '+ 'ABC'[i])
+      cables+=line(`M${pos[i]} 85H${pos[i+1]}`)+label(pos[i]+81,63,'LAN '+ 'ABC'[i],'pkt-sv-meta pkt-sv-lan')
     }
   }
   if(wire) for(const target of e.to){
@@ -139,7 +139,7 @@ function stageSvg(model,e){
         <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">${icon}</g>
       </g>
       ${label(0,-39,n.name,'pkt-sv-name')}
-      ${local?'':label(0,53,host?n.interfaces[0].ip:n.interfaces.length+' 个接口')}
+      ${local?'':label(0,53,host?n.interfaces[0].ip:n.interfaces.length+' 个接口',host?'pkt-sv-meta pkt-sv-ip':'pkt-sv-meta pkt-sv-ports')}
       ${on&&e.kind==='drop'?'<circle cx="18" cy="-16" r="11" fill="#ff978a"/><path d="M14 -20l8 8m0-8-8 8" stroke="#311417" stroke-width="2.5"/>':''}
     </g>`
   }).join('')
@@ -205,7 +205,7 @@ export function mountPackets(root){
     buttons.prev.disabled=step===0;buttons.next.disabled=step===es.length-1;
     fields.cacheN.textContent=String(e.cache.length)+' 条';
     fields.cache.innerHTML=e.cache.length?e.cache.map(a=>'<div><b>'+esc(a.node)+' · '+esc(a.port)+'</b><code>'+esc(a.ip)+'</code><code>'+esc(a.mac)+'</code></div>').join(''):'<p>尚未学习邻居的 MAC 地址。</p>';
-    if(updateList){ fields.count.textContent=es.length+' 步'; fields.timeline.innerHTML=es.map((ev,i)=>'<li><button type="button" data-i="'+i+'"><small>'+fmt(i+1)+'</small><span>'+esc(ev.title)+'</span><i>'+esc(kindLabel[ev.kind])+'</i></button></li>').join(''); }
+    if(updateList){ fields.count.textContent=es.length+' 步'; fields.timeline.innerHTML=es.map((ev,i)=>'<li><button type="button" data-i="'+i+'" data-kind="'+ev.kind+'"><small>'+fmt(i+1)+'</small><span>'+esc(ev.title)+'</span><i>'+esc(kindLabel[ev.kind])+'</i></button></li>').join(''); }
     const old=fields.timeline.querySelector('[aria-current="step"]'); if(old)old.removeAttribute('aria-current');
     const cur=fields.timeline.querySelector('[data-i="'+step+'"]');cur?.setAttribute('aria-current','step');
     const sc=fields.timeline;
