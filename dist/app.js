@@ -89,26 +89,26 @@ export function createNavigator(ports) {
   return {open,close(){serial++;cleanup();activeKey=null;}};
 }
 
-const LAB_COLORS = {
-  rip: ['#34d399', '#38bdf8'],
-  ospf: ['#38bdf8', '#818cf8'],
-  tcp: ['#a78bfa', '#f472b6'],
-  packets: ['#2dd4bf', '#fbbf24'],
-  subnet: ['#fbbf24', '#fb7185'],
-  lpm: ['#fb7185', '#a78bfa']
+// Emphasise the terms that the learner will find in the experiment.
+const concepts = {
+  rip: ['距离向量', '下一跳'],
+  ospf: ['链路状态通告', '最短路径'],
+  tcp: ['累计确认', '超时重传'],
+  packets: ['IP 地址', 'MAC 地址', 'TTL'],
+  subnet: ['前缀', '主机号'],
+  lpm: ['网络前缀', '最具体的目的网络']
 };
 
-function drawSignal(svg, index, key = 'rip') {
-  const [c1, c2] = LAB_COLORS[key] || ['#75ffd1', '#5d9bff'];
-  const lines = [];
-  for (let i = 0; i < 24; i++) {
-    const y = 24 + i * 2.6;
-    const crest = 20 + i * 1.3 + index * 3;
-    const path = 'M0 '+y+' C120 '+y+',125 '+(110-i*4)+',180 54 S270 '+(crest-46)+',320 54 Q365 102,400 '+y;
-    const bright = i % 6 === 0;
-    lines.push('<path d="'+path+'" fill="none" stroke="'+(bright?c1:c2)+'" opacity="'+(bright?0.9:0.52)+'"/>');
-  }
-  svg.innerHTML = lines.join('');
+function describe(el, text, terms) {
+  const parts = text.split(new RegExp('(' + terms.join('|') + ')'));
+  el.replaceChildren(...parts.map(part => {
+    const i = terms.indexOf(part);
+    if (i === -1) return part;
+    const term = document.createElement('strong');
+    term.className = 'nl-term-' + i;
+    term.textContent = part;
+    return term;
+  }));
 }
 
 function init() {
@@ -122,9 +122,9 @@ function init() {
       document.documentElement.dataset.lab = key;
       const index = Object.keys(LABS).indexOf(key);
       $('nl-number').textContent = 'LAB ' + String(index + 1).padStart(2, '0');
-      drawSignal($('nl-signal'), index, key);
+      describe($('nl-desc'), lab.desc, concepts[key]);
       document.title = lab.title+' · NetLab';
-      for (const [id,val] of Object.entries({'nl-domain':lab.domain,'nl-layer':lab.layer,'nl-title':lab.title,'nl-desc':lab.desc,'nl-metric-label':lab.metricLabel,'nl-metric':lab.metric})) $(id).textContent = val;
+      for (const [id,val] of Object.entries({'nl-domain':lab.domain,'nl-layer':lab.layer,'nl-title':lab.title,'nl-metric-label':lab.metricLabel,'nl-metric':lab.metric})) $(id).textContent = val;
       links.forEach(a=>{ if(a.dataset.lab===key)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current'); });
       if(guide.open) guide.close();
       host.setAttribute('aria-busy','true');

@@ -106,7 +106,7 @@ function stageSvg(model,e){
   const node=id=>model.nodes.find(n=>n.id===id)
   const xFor=id=>pos[model.nodes.findIndex(n=>n.id===id)]
   const label=(x,y,value,cls='pkt-sv-meta')=>`<text class="${cls}" x="${x}" y="${y}" text-anchor="middle">${esc(value)}</text>`
-  const line=d=>`<path d="${d}" fill="none" stroke="#415673" stroke-width="2.5" stroke-linejoin="round"/>`
+  const line=d=>`<path d="${d}" fill="none" stroke="#637fa2" stroke-width="2.5" stroke-linejoin="round"/>`
   let cables='',tokens=''
   if(local){
     cables=line('M68 132H532')+pos.map(x=>line(`M${x} 92V132`)).join('')+
@@ -139,7 +139,7 @@ function stageSvg(model,e){
         <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">${icon}</g>
       </g>
       ${label(0,-39,n.name,'pkt-sv-name')}
-      ${local?'':label(0,53,host?n.interfaces[0].ip:n.interfaces.length+' 个接口',host?'pkt-sv-meta pkt-sv-ip':'pkt-sv-meta pkt-sv-ports')}
+      ${local?'':label(host?(i===0?18:-18):0,53,host?n.interfaces[0].ip:n.interfaces.length+' 个接口',host?'pkt-sv-meta pkt-sv-ip':'pkt-sv-meta pkt-sv-ports')}
       ${on&&e.kind==='drop'?'<circle cx="18" cy="-16" r="11" fill="#ff978a"/><path d="M14 -20l8 8m0-8-8 8" stroke="#311417" stroke-width="2.5"/>':''}
     </g>`
   }).join('')
@@ -155,8 +155,14 @@ function stageSvg(model,e){
   </div>`
 }
 
+// Keep IP, MAC and TTL colours consistent between the header and frame details.
+function fieldTone(label) {
+  if (label.endsWith(' IP')) return 'pkt-ip';
+  if (label.endsWith(' MAC')) return 'pkt-mac';
+  return label==='生存时间' ? 'pkt-ttl' : '';
+}
 function fieldGroup(title,pairs,tone=''){
-  return '<section class="pkt-fieldgroup '+tone+'"><h4>'+esc(title)+'</h4><dl>'+pairs.map(([a,b])=>'<div><dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd></div>').join('')+'</dl></section>';
+  return '<section class="pkt-fieldgroup '+tone+'"><h4>'+esc(title)+'</h4><dl>'+pairs.map(([a,b])=>'<div class="'+fieldTone(a)+'"><dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd></div>').join('')+'</dl></section>';
 }
 function inspect(e,model){
   let out='';

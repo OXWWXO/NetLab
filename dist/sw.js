@@ -1,5 +1,5 @@
 const PREFIX = 'netlab-v';
-const CACHE = PREFIX + '2';
+const CACHE = PREFIX + '3';
 const CORE = [
   "./",
   "./app.js",

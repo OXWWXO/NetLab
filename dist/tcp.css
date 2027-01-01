@@ -63,3 +63,41 @@
 @media(max-width:1000px){.tcp-lab .tcp-workbench{grid-template-columns:minmax(0,1.6fr) minmax(210px,1fr)}.tcp-lab .tcp-setup{grid-template-columns: minmax(190px,1.65fr) repeat(3,minmax(69px,1fr));gap:7px}}
 @media(max-width:780px){.tcp-lab .tcp-workbench{grid-template-columns:1fr}.tcp-lab .tcp-side{grid-template-columns:repeat(2,minmax(0,1fr))}.tcp-lab .tcp-setup{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:500px){.tcp-lab{gap:10px}.tcp-lab .tcp-panel,.tcp-lab .tcp-setup{padding:12px}.tcp-lab .tcp-side{grid-template-columns:1fr}.tcp-lab .tcp-playrow{flex-wrap:wrap;gap:6px}.tcp-lab .tcp-playgroup{gap:5px}.tcp-lab button{padding:5px 10px}.tcp-lab .tcp-diagram{margin:10px -5px 7px}.tcp-lab .tcp-setup select{font-size:.86rem}}
+
+/* RTT teaching chart. Values sit above the bars, including 1 MSS windows. */
+.tcp-practice p {color:var(--tc-muted);font-size:.93rem;line-height:1.7}
+.cw-controls,.cw-question,.cw-key,.cw-question label,.cw-controls label {
+  display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;
+}
+.cw-controls label {flex:1;min-width:min(210px,100%)}
+.cw-controls input {flex:1;min-width:90px}
+.cw-summary {font-size:.9rem;color:var(--gold)}
+.cw-chart {
+  display:grid;grid-template-columns:repeat(18,minmax(0,1fr));align-items:end;
+  gap:clamp(3px,.7vw,12px);height:176px;padding-inline:8px;margin:16px 0 32px;
+  background:repeating-linear-gradient(0deg,#324461 0 1px,transparent 1px 35px),var(--tc-bg);
+  border-radius:8px 8px 0 0;
+}
+.cw-chart span {
+  position:relative;background:var(--bar);border-radius:4px 4px 0 0;
+  color:#eff5ff;display:flex;justify-content:center;font:700 14px/1 var(--nl-mono);
+}
+.cw-chart b {position:absolute;bottom:calc(100% + 4px)}
+.cw-chart span::after {
+  content:attr(data-round);position:absolute;top:calc(100% + 8px);color:var(--tc-muted);font-size:12px;
+}
+.cw-chart [data-phase=start],.cw-key span:first-child {--bar:var(--mint)}
+.cw-chart [data-phase=avoid],.cw-key span:nth-child(2) {--bar:var(--iris)}
+.cw-chart [data-phase=loss],.cw-key span:last-child {--bar:var(--gold)}
+.cw-chart [data-phase=loss]::after {color:var(--gold);text-decoration:underline;text-underline-offset:4px}
+.cw-key {color:#d1deef;font-size:.86rem;justify-content:center}
+.cw-key span::before {content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:var(--bar)}
+.cw-question {margin-top:16px;border-top:1px solid var(--tc-line);padding-top:16px}
+.cw-question input {border:1px solid;border-radius:7px;padding:6px;width:6rem}
+.cw-question output {font-size:.9rem;color:var(--gold)}
+.cw-question output[data-correct=true] {color:var(--mint)}
+@media(max-width:555px){
+  .cw-chart {padding:0;gap:3px}
+  .cw-chart span,.cw-chart span::after {font-size:12px}
+  .cw-question label {display:contents}
+}

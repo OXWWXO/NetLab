@@ -347,9 +347,13 @@ export function mountRouting(root,{protocol='rip'}={}){
     const changes=new Map((inTransit()?[]:f.updates).filter(r=>r.router===source).map(r=>[r.destination,r]));
     el.rows.innerHTML=rows.map(r=>{
       const prev=changes.get(r.destination);
-      const cell=key=>prev && prev[key]!==r[key]
-        ? `<small class="nr-old">${esc(prev[key])} → </small>${esc(r[key])}` : esc(r[key]);
       const selected=r.destination===target;
+      const cell=key=>{
+        const changed=prev && prev[key]!==r[key];
+        const old=changed ? '<small class="nr-old">'+esc(prev[key])+' → </small>' : '';
+        const unreachable=key==='nextHop' && r.destination!==source && r.nextHop==='—';
+        return old+(unreachable?'<span class="nr-unreachable">不可达</span>':esc(r[key]));
+      };
       return `<tr class="${prev?"nr-updated ":""}${selected?"nr-current-row":""}">
         <td><button type="button" data-dest="${esc(r.destination)}" data-source="${r.destination===source}"
           aria-pressed="${selected}" aria-label="查看到路由器 ${esc(r.destination)} 的路径">${esc(r.destination)}</button></td>

@@ -13,8 +13,19 @@ export function rounds(loss,timeout) {
 }
 export function practice(root){
   const area=document.createElement('section');
-  area.className='tcp-panel';
-  area.innerHTML='<h3>拥塞窗口 · 18 个 RTT</h3><p>独立教学模型，初始 1 MSS，假设窗口发满。每轮显示结束值，快速恢复合并为一轮。</p><label>丢包轮次 <input type="range" min="5" max="16" value="9"></label> <select aria-label="丢包信号"><option>三次重复 ACK</option><option>超时</option></select><p></p><div style="display:flex;height:160px;gap:4px;align-items:end"></div><p>丢包后的慢启动阈值是多少？</p><input type="number" min="1" aria-label="预测阈值"> <button>提交预测</button> <output></output>';
+  area.className='tcp-panel tcp-practice';
+  area.innerHTML=[
+    '<div class="tcp-heading"><h3>拥塞窗口</h3><span>18 RTT · 单位 MSS</span></div>',
+    '<p>初始窗口为 1 MSS，假设每轮都发满。柱高表示该轮结束时的窗口，快速恢复合并为一轮。</p>',
+    '<div class="cw-controls">',
+    '<label>丢包轮次 <input type="range" min="5" max="16" value="9"></label>',
+    '<select aria-label="丢包信号"><option>三次重复 ACK</option><option>超时</option></select>',
+    '<strong class="cw-summary"></strong></div>',
+    '<div class="cw-chart" role="list" aria-label="每轮拥塞窗口"></div>',
+    '<div class="cw-key"><span>慢启动</span><span>拥塞避免</span><span>丢包轮次</span></div>',
+    '<div class="cw-question"><label>丢包后的慢启动阈值是多少？ <input type="number" min="1" aria-label="预测阈值"></label>',
+    '<button>提交预测</button> <output></output></div>'
+  ].join('');
   root.append(area);
   const [slider,guess]=area.querySelectorAll('input'), result=area.querySelector('output'), select=area.querySelector('select');
   let expected;
@@ -22,15 +33,26 @@ export function practice(root){
     result.textContent='';guess.value='';
     const loss=+slider.value-1, data=rounds(loss,select.selectedIndex===1);
     expected=data[loss].threshold;
-    area.querySelectorAll('p')[1].textContent='第 '+slider.value+' 轮 · '+data[loss].phase+' · cwnd / MSS';
-    area.querySelector('div').replaceChildren(...data.map(({cwnd,phase},i)=>{
-      const b=document.createElement('span'); b.title='RTT '+(i+1)+' · '+phase;
-      b.style.cssText='flex:1;text-align:center;font-size:11px;color:white;border-radius:4px 4px 0 0;height:'+(16+6*cwnd)+'px;background:'+(i===loss?'#b84e2a':'#12696e');
-      b.textContent=cwnd;return b;
+    area.querySelector('.cw-summary').textContent='第 '+slider.value+' 轮 · '+data[loss].phase;
+    area.querySelector('.cw-chart').replaceChildren(...data.map(({cwnd,phase},i)=>{
+      const b=document.createElement('span');
+      b.title='RTT '+(i+1)+' · '+phase+' · '+cwnd+' MSS';
+      b.setAttribute('role','listitem');
+      b.setAttribute('aria-label',b.title);
+      b.dataset.phase=i===loss?'loss':phase==='慢启动'?'start':'avoid';
+      b.dataset.round=i+1;
+      b.style.height=(cwnd*7)+'px';
+      const value=document.createElement('b');
+      value.textContent=cwnd;
+      b.append(value);
+      return b;
     }));
   }
   slider.oninput=select.onchange=draw;draw();
-  area.querySelector('button').onclick=()=>result.textContent=(+guess.value===expected?'1 / 1 正确':'0 / 1 再试一次')+' · 上一轮在途量减半向下取整，至少 2 MSS。';
+  area.querySelector('button').onclick=()=>{
+    result.dataset.correct=String(+guess.value===expected);
+    result.textContent=(+guess.value===expected?'1 / 1 正确':'0 / 1 再试一次')+' · 上一轮在途量减半向下取整，至少 2 MSS。';
+  };
 }
 
 export function parseNetwork(text){

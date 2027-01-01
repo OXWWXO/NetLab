@@ -181,6 +181,7 @@ export function mountLpm(root) {
         if(key==='nextHop')input.inputMode='text';
         input.placeholder=placeholder;input.setAttribute('aria-label',`第 ${i+1} 项 ${label}`);input.value=r[key];
         input.addEventListener('input',()=>{r[key]=input.value;markCustom();refresh();});
+        td.dataset.label=label;
         inputs[key]=input;td.append(input);
         if(key==='cidr'){
           normalized=el('span');normalized.className='lpm-normalized';normalized.id=`lpm-normalized-${i}`;

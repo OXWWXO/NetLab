@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#090d14">
+  <meta name="theme-color" content="#0d1729">
   <meta name="description" content="NetLab 计算机网络交互实验室：拖动拓扑、切断链路，逐步观察 RIP、OSPF、TCP、数据包转发、CIDR 子网与最长前缀匹配。">
   <meta property="og:type" content="website">
   <meta property="og:title" content="NetLab · 交互式计算机网络实验室">
@@ -74,7 +74,33 @@
           <h1 id="nl-title">RIP 距离向量</h1>
           <p id="nl-desc">路由器只与邻居交换距离向量。观察多轮交换后，去往每个目的地的下一跳如何确定。</p>
         </div>
-        <svg aria-hidden="true" class="nl-signal" viewBox="0 0 400 108" id="nl-signal"></svg>
+        <svg aria-hidden="true" class="nl-signal" viewBox="0 0 360 104" fill="none">
+          <defs>
+            <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse">
+              <circle cx="6" cy="6" r="1" fill="currentColor" opacity=".28"/>
+            </pattern>
+            <linearGradient id="signal">
+              <stop stop-color="var(--nl-accent)" stop-opacity="0"/>
+              <stop offset=".34" stop-color="var(--nl-accent)"/>
+              <stop offset=".8" stop-color="var(--nl-accent-2)"/>
+              <stop offset="1" stop-color="var(--nl-accent-2)" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <rect width="360" height="104" fill="url(#dots)"/>
+          <g stroke="url(#signal)" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M0 31H91L113 9H202L239 46H350M0 89H104L177 16H240L288 64H360M0 51H155L198 94H282L329 47H360" opacity=".36"/>
+            <path d="M0 64H91L133 22H188L246 80H280L314 46H360M0 31H72L124 83H172L226 29H263L297 63H355" stroke-width="2.3"/>
+            <path d="M0 71H94L136 29H185L243 87H282L316 53H355" opacity=".38"/>
+          </g>
+          <g class="nl-joints">
+            <circle cx="91" cy="64" r="4"/><circle cx="133" cy="22" r="6"/>
+            <circle cx="172" cy="83" r="4"/><circle cx="226" cy="29" r="6"/>
+            <circle cx="246" cy="80" r="5"/><circle cx="297" cy="63" r="3"/>
+          </g>
+          <g stroke="currentColor" opacity=".36">
+            <circle cx="133" cy="22" r="13"/><circle cx="226" cy="29" r="13"/>
+          </g>
+        </svg>
         <dl class="nl-metric"><dt id="nl-metric-label">路径度量</dt><dd id="nl-metric">跳数</dd></dl>
       </div>
       <div id="nl-lab" aria-busy="true"><p class="nl-loading">正在准备实验…</p></div>

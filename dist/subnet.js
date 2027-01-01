@@ -50,7 +50,7 @@ export function mountSubnet(root){
     '<div data-f="result"><div class="sn-stats" data-f="stats"></div><section class="sn-panel"><header class="sn-panel-head"><div><h3>拆解二进制</h3><p>IP ∧ 子网掩码 = 网络地址；将主机位全部置 1 可得地址范围上界（/32 无主机位）。</p></div><span class="sn-chip">BITWISE AND</span></header><div class="sn-binary" data-f="binary"></div><div class="sn-explain" data-f="explain"></div></section>'+
     '<section class="sn-panel sn-range"><header class="sn-panel-head"><div><h3>地址范围</h3><p>在这个子网内定位你输入的 IP。</p></div></header><div class="sn-line-section" data-f="range"></div><div class="sn-hosts" data-f="hosts"></div><div class="sn-note" data-f="note"></div></section>'+
     '<section class="sn-panel"><header class="sn-panel-head"><div><h3>等长子网划分</h3><p>从主机位借位，创建多个地址块，子网之间互不重叠。</p></div><span class="sn-chip">FLSM</span></header><div class="sn-split-config"><label>原网络 <strong data-f="original"></strong></label><label class="sn-split-label">目标前缀<select data-c="target" aria-label="目标子网前缀"></select></label></div><div class="sn-split-metrics" data-f="splitMetrics"></div>'+
-    '<div class="sn-table-scroll" tabindex="0" role="region" aria-label="子网划分表，可水平滚动"><table class="sn-table"><thead><tr><th>子网</th><th>网络 / 前缀</th><th>首个地址</th><th>最后地址</th><th>范围上界</th><th>主机数</th></tr></thead><tbody data-f="rows"></tbody></table></div>'+
+    '<div class="sn-table-scroll" tabindex="0" role="region" aria-label="子网划分表"><table class="sn-table"><thead><tr><th>子网</th><th>网络 / 前缀</th><th>首个地址</th><th>最后地址</th><th>范围上界</th><th>主机数</th></tr></thead><tbody data-f="rows"></tbody></table></div>'+
     '<div class="sn-pagination"><div class="sn-pagebuttons"><button type="button" data-a="first" aria-label="首页">首页</button><button type="button" data-a="prev" aria-label="上一页">上一页</button><output data-f="pageText"></output><button type="button" data-a="next">下一页</button><button type="button" data-a="last">末页</button></div><label>跳至第 <input type="number" aria-label="子网页码" data-c="page" min="1" step="1" value="1"> 页</label></div><p class="sn-page-note" data-f="splitNote"></p></section></div>'+
     '<details class="sn-panel sn-reading"><summary>模型边界与阅读资料</summary><p>本工具使用严格点分十进制 IPv4、连续的 CIDR 掩码和等长子网划分。所有地址范围皆为位运算意义，普通 /0–/30 按网络地址和广播地址保留的教学惯例计算；/31 使用 RFC 3021 点到点语义，/32 表示单个地址。注意保留地址范围、实际链路类型和路由策略可能使地址不可分配。</p><p><a href="https://www.rfc-editor.org/rfc/rfc4632" target="_blank" rel="noreferrer">RFC 4632 · CIDR</a>　<a href="https://www.rfc-editor.org/rfc/rfc3021" target="_blank" rel="noreferrer">RFC 3021 · /31 点对点链路</a></p></details>';
   const find=(k,t='f')=>host.querySelector('[data-'+t+'="'+k+'"]');
@@ -67,6 +67,10 @@ export function mountSubnet(root){
     fs.original.textContent=s.network+'/'+p;
     fs.splitMetrics.innerHTML=stat('借位数',target-p+' 位','新前缀 − 原前缀')+stat('生成的子网数',fmt(count),'2^'+(target-p))+stat('每个子网地址数',fmt(data.childSize),'2^'+(32-target));
     fs.rows.innerHTML=data.rows.map(row=>'<tr><td>'+fmt(row.index+1)+'</td><th scope="row">'+row.network+'/'+target+'</th><td>'+row.firstHost+'</td><td>'+row.lastHost+'</td><td>'+row.broadcast+'</td><td>'+fmt(row.usableHosts)+'</td></tr>').join('');
+    const headings = fs.rows.closest('table').tHead.rows[0].cells;
+    for (const tr of fs.rows.rows) {
+      for (const cell of tr.cells) cell.dataset.label = headings[cell.cellIndex].textContent;
+    }
     fs.pageText.textContent=fmt(page)+' / '+fmt(pages);
     cs.page.value=String(page);cs.page.max=String(pages);
     bs.prev.disabled=bs.first.disabled=page===1;bs.next.disabled=bs.last.disabled=page===pages;
