@@ -1,4 +1,4 @@
-# NetLab · 交互式计算机网络实验室
+<h1 align="center"><a href="https://oxwwxo.github.io/NetLab/"><img src="docs/cover.svg" width="100%" alt="NetLab · 交互式计算机网络实验室"></a></h1>
 
 [![NetLab tests](https://github.com/OXWWXO/NetLab/actions/workflows/test.yml/badge.svg)](https://github.com/OXWWXO/NetLab/actions/workflows/test.yml)
 [![Publish NetLab](https://github.com/OXWWXO/NetLab/actions/workflows/pages.yml/badge.svg)](https://github.com/OXWWXO/NetLab/actions/workflows/pages.yml)
