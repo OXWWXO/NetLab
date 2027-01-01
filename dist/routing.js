@@ -71,6 +71,7 @@ function traceRoute(top,frame,start,target,proto){
 }
 
 /** Mount an independent view; preserve editor topology when switching protocols. */
+import {parseNetwork} from './practice.js';
 export function mountRouting(root,{protocol='rip'}={}){
   const proto=String(protocol).toLowerCase()==='ospf'?'ospf':'rip';
   const name=proto.toUpperCase(), isRip=proto==='rip', simulate=isRip?simulateRip:simulateOspf;
@@ -140,7 +141,7 @@ export function mountRouting(root,{protocol='rip'}={}){
           <div class="nr-edit-row"><button type="button" data-el="toggleEdge"></button><button type="button" data-el="delEdge">移除链路</button></div>
           <div class="nr-edit-row"><label class="nr-field">端点一<select data-el="joinA"></select></label><label class="nr-field">端点二<select data-el="joinB"></select></label><button type="button" data-el="addEdge">连接端点</button></div>
           ${isRip?'<label class="nr-check"><input data-el="poison" type="checkbox">启用毒性逆转 <span>（回告给下一跳时通告距离 16）</span></label>':''}
-          <div class="nr-edit-row"><button type="button" data-el="reset">${icon('restart')}还原本场景</button></div>
+          <div class="nr-edit-row"><button type="button" data-el="reset">${icon('restart')}还原本场景</button><button data-el="exportNet">保存拓扑</button><label>导入拓扑 <input type="file" style="max-width:160px" data-el="importNet" accept=".json"></label></div>
         </div>
       </details>
       <details class="nr-card nr-journal"><summary><span><span class="nr-kicker">EVENT TRACE</span><b>完整事件日志</b></span><span class="nr-reveal">展开 / 收起</span></summary><ol data-el="journal"></ol></details>
@@ -401,7 +402,21 @@ export function mountRouting(root,{protocol='rip'}={}){
   function setSource(id){if(!validNode(id))return;source=id;nodePick=id;el.source.value=id;el.nodePick.value=id;render()}
   function setEdge(id){if(!top.links.some(l=>l.id===id))return;linkPick=id;renderChoiceLists();render();
     const edge=selectedEdge();if(edge.up){candidate=id;el.faultChoice.value=id}notice('已选链路 '+edge.a+'–'+edge.b+'，可在下方注入故障或编辑。')}
-  listen(el.scene,'change',()=>reset(el.scene.value));
+  listen(el.exportNet,'click',()=>{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(top)],{type:'application/json'}));
+    a.download='NetLab-'+proto+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+  });
+  listen(el.importNet,'change',async()=>{
+    const f=el.importNet.files[0];if(!f)return;el.importNet.value='';
+    try{
+      if(f.size>16000)throw Error();
+      const next=parseNetwork(await f.text());if(!alive)return;
+      top=next;source=nodePick=joinA=top.nodes[0].id;target=joinB=top.nodes.at(-1).id;
+      planned='';candidate=linkPick=suggestFault();edit('已载入拓扑，从起点重新推演。');
+    }catch{notice('无法读取拓扑，请使用 NetLab 导出的 JSON。')}
+  });
+  listen(el.scene,'change' ,()=>reset(el.scene.value));
   listen(el.reset,'click',()=>reset());listen(el.source,'change',()=>setSource(el.source.value));
   listen(el.rows,'click',e=>{const t=e.target.closest('[data-dest]');if(t){target=t.dataset.dest;render();el.rows.querySelector('[data-dest="'+target+'"]')?.focus({preventScroll:true})}});
   listen(el.prev,'click',()=>go(pos-1));listen(el.next,'click',()=>go(pos+1));

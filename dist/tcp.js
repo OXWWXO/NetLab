@@ -153,6 +153,7 @@ function liveTcp(f){
 }
 
 let mounts=0
+import {practice} from './practice.js';
 export function mountTcp(root) {
   const uid='tcp'+(++mounts), id=s=>uid+'-'+s
   const ac=new AbortController(), listen=(el,ev,fn)=>el.addEventListener(ev,fn,{signal:ac.signal})
@@ -176,6 +177,7 @@ export function mountTcp(root) {
   <details class="tcp-panel tcp-notes"><summary>这和真实 TCP 有哪些区别？</summary><p>只模拟已建立连接的单向字节流。首个数据字节 Seq=1001；ACK n 表示下一期望字节为 n。接收端缓存窗口内乱序段，连续数据立即交付应用，通告固定跨度。无延迟 ACK、SACK、拥塞窗口和拥塞控制。每方向固定延时为 1 个仿真时间单位；初始 RTO=6，超时后指数退避，不估算 RTT。三次重复 ACK 仅在对应场景启用。上方动画分开发送和抵达两个事件，中点表示在途，不代表真实距离。时序图展示最近活动的至多 7 个报文，纵向排布并非真实时间比例。</p>
   <p class="tcp-refs">协议参考：<a href="https://www.rfc-editor.org/rfc/rfc9293.html" target="_blank" rel="noreferrer">RFC 9293</a> · <a href="https://www.rfc-editor.org/rfc/rfc6298.html" target="_blank" rel="noreferrer">RFC 6298</a> · <a href="https://www.rfc-editor.org/rfc/rfc5681.html" target="_blank" rel="noreferrer">RFC 5681</a></p></details></section>`
   const el=sel=>q1(root,sel), c={sc:el('.tcp-scenario'),win:el('.tcp-win'),n:el('.tcp-n'),mss:el('.tcp-mss'),speed:el('.tcp-speed select'),seek:el('.tcp-scrub input'),out:el('.tcp-scrub output'),prev:el('.tcp-prev'),play:el('.tcp-play'),next:el('.tcp-next'),reset:el('.tcp-reset')}
+  practice(el('.tcp-lab'));
   let sim,idx=0
   const replay=createReplay({speed:c.speed,button:c.play,last:()=>sim.frames.length-1,
     show(i){idx=i;return render()}})
