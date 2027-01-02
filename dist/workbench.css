@@ -31,7 +31,12 @@
   padding-top:22px;
 }
 .nl-lab-intro {position:relative;margin-bottom:18px;padding-bottom:17px;border-bottom:1px solid #8ebbf331}
-.nl-lab-intro h1 {letter-spacing:.005em;margin:6px 0;color:#f8fbff;font-size:clamp(1.65rem,2.25vw,2.25rem)}
+.nl-lab-intro h1 {
+  letter-spacing:.005em;margin:6px 0;font-size:clamp(1.65rem,2.25vw,2.25rem);
+  display:inline-block;width:fit-content;max-width:100%;
+  background:linear-gradient(92deg,#f8fbff 0%,#eef5ff 42%,var(--nl-accent) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
 .nl-lab-intro p {color:#ccdaed;font-size:clamp(.95rem,1.08vw,1.06rem);line-height:1.75;text-wrap:pretty}
 .nl-term-0,.nl-term-1,.nl-term-2 {font-weight:650;white-space:nowrap}
 .nl-term-0 {color:var(--nl-accent)}
