@@ -1,11 +1,12 @@
 const PREFIX = 'netlab-v';
-const CACHE = PREFIX + '3';
+const CACHE = PREFIX + '6';
 const CORE = [
   "./",
   "./app.js",
   "./base.css",
   "./icon.svg",
   "./index.html",
+  "./scene.webp",
   "./ipv4.js",
   "./lpm.css",
   "./lpm.js",

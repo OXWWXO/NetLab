@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0d1729">
-  <meta name="description" content="NetLab 计算机网络交互实验室：拖动拓扑、切断链路，逐步观察 RIP、OSPF、TCP、数据包转发、CIDR 子网与最长前缀匹配。">
+  <meta name="description" content="PacketPath 计算机网络交互实验室：拖动拓扑、切断链路，逐步观察 RIP、OSPF、TCP、数据包转发、CIDR 子网与最长前缀匹配。">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="NetLab · 交互式计算机网络实验室">
+  <meta property="og:title" content="PacketPath · 交互式计算机网络实验室">
   <meta property="og:description" content="在浏览器里搭网络、改链路、制造丢包并逐帧回放，覆盖 RIP、OSPF、TCP、CIDR 与最长前缀匹配。">
   <meta property="og:url" content="https://oxwwxo.github.io/NetLab/">
   <meta name="twitter:card" content="summary">
   <link rel="manifest" href="./manifest.json">
-  <title>NetLab · 交互式计算机网络实验室</title>
+  <title>PacketPath · 交互式计算机网络实验室</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%230e2828'/%3E%3Cpath d='M9 28V12l22 16V12' stroke='%235ce7c3' fill='none' stroke-width='3'/%3E%3Cg fill='%235ce7c3'%3E%3Ccircle cx='9' cy='12' r='3'/%3E%3Ccircle cx='31' cy='28' r='3'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="stylesheet" href="./base.css">
   <link rel="stylesheet" href="./routing.css">
@@ -37,13 +37,13 @@
   <a class="nl-skip" href="#nl-main">跳过导航，进入实验</a>
   <header class="nl-bar">
     <div class="nl-bar-in">
-      <a class="nl-brand" href="#rip" aria-label="NetLab 首页：RIP 实验">
+      <a class="nl-brand" href="#rip" aria-label="PacketPath 首页：RIP 实验">
         <svg class="nl-logo" viewBox="0 0 40 40" aria-hidden="true">
-          <rect x="1" y="1" width="38" height="38" rx="10" fill="#70f5ca" stroke="#70f5ca"/>
-          <path d="M10 28V12l20 16V12" fill="none" stroke="#062c27" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="10" cy="12" r="3" fill="#062c27"/><circle cx="30" cy="28" r="3" fill="#062c27"/>
+          <rect x="1" y="1" width="38" height="38" rx="10" fill="#70a1f5" stroke="#70a1f5"/>
+          <path d="M10 28V12l20 16V12" fill="none" stroke="#06142c" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="10" cy="12" r="3" fill="#06142c"/><circle cx="30" cy="28" r="3" fill="#06142c"/>
         </svg>
-        <span class="nl-brand-word">Net<span>Lab</span></span>
+        <span class="nl-brand-word">Packet<span>Path</span></span>
       </a>
       <span class="nl-brand-caption">计算机网络实验室</span>
       <div class="nl-bar-spacer"></div>
@@ -112,6 +112,7 @@
     <div class="nl-dialog-head"><span class="nl-dialog-icon"><svg class="nl-icon" aria-hidden="true"><use href="#nl-icon-guide"/></svg></span><button id="nl-guide-close" autofocus type="button" aria-label="关闭实验手册"><svg class="nl-icon" aria-hidden="true"><use href="#nl-icon-close"/></svg></button></div>
     <p class="nl-dialog-kicker">实验手册</p><h2 id="nl-guide-title"></h2>
     <p id="nl-guide-question" class="nl-guide-question"></p><ol id="nl-guide-steps"></ol>
+    <button type="button" class="nl-guide-button" id="next-module">下一实验</button>
     <div class="nl-boundary"><strong>教学模型的边界</strong><p id="nl-guide-limit"></p></div>
   </dialog>
   <script type="module" src="./app.js"></script>

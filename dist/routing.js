@@ -1,6 +1,7 @@
 import {createReplay} from './replay.js';
 import { simulateRip } from './rip.js';
 import { simulateOspf } from './ospf.js';
+import {parseNetwork} from './practice.js';
 
 // All experiments are deterministic, browser-local and independent of wall time.
 const scenarios = {
@@ -70,8 +71,29 @@ function traceRoute(top,frame,start,target,proto){
   return {nodes:path,edges,ok:false,text:'正在收敛'};
 }
 
+// Keep the original nodes/links at the top level so older clients can open the file.
+export function readExperiment(text){
+  const top=parseNetwork(text);
+  const {experiment}=JSON.parse(text);
+  if(experiment===undefined)return {top,source:top.nodes[0].id,target:top.nodes.at(-1).id,poison:true,planned:''};
+  const {version,source,target,poison,planned}=experiment;
+  if(version!==1||![source,target].every(id=>top.nodes.some(n=>n.id===id))||
+     typeof poison!=='boolean'||(planned!==''&&!top.links.some(l=>l.id===planned&&l.up))){
+    throw new Error('存档参数与拓扑不一致');
+  }
+  return {top,source,target,poison,planned};
+}
+
+export function compareFailure(top,frames,source,target,proto){
+  const index=frames.findIndex(f=>f.phase==='failure');
+  if(index<1||frames.at(-1).phase==='limit')return null;
+  const before=traceRoute(top,frames[index-1],source,target,proto);
+  const after=traceRoute(top,frames.at(-1),source,target,proto);
+  const answer=!after.ok?'lost':before.text===after.text?'same':'detour';
+  return {answer,before:before.ok?before.text:'不可达',after:after.ok?after.text:'不可达'};
+}
+
 /** Mount an independent view; preserve editor topology when switching protocols. */
-import {parseNetwork} from './practice.js';
 export function mountRouting(root,{protocol='rip'}={}){
   const proto=String(protocol).toLowerCase()==='ospf'?'ospf':'rip';
   const name=proto.toUpperCase(), isRip=proto==='rip', simulate=isRip?simulateRip:simulateOspf;
@@ -82,6 +104,7 @@ export function mountRouting(root,{protocol='rip'}={}){
   let linkPick='', nodePick=source, poison=saved?.poison??true, custom=saved?.custom||false;
   let planned='', candidate='', frames=[], pos=0, drag=null, ignoreClick=false, alive=true;
   let joinA=top.nodes[0]?.id,joinB=top.nodes[1]?.id;
+  let connecting=false, firstNode='';
   const ac=new AbortController(), listen=(el,type,fn)=>el.addEventListener(type,fn,{signal:ac.signal});
   root.innerHTML=`<section class="nl-route" aria-label="${name} 路由实验">
     <div class="nr-scene">
@@ -96,7 +119,10 @@ export function mountRouting(root,{protocol='rip'}={}){
             <defs><linearGradient id="${uid}-sheen" x2="0" y2="1"><stop stop-color="white" stop-opacity=".22"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient></defs>
             <g data-el="drawing"></g>
           </svg>
-          <div class="nr-map-foot"><div class="nr-legend"><span><i></i>链路</span><span><i class="nr-lg-route"></i>转发路径</span><span><i class="nr-lg-msg"></i>${isRip?'距离向量':'LSA 泛洪'}</span><span><i class="nr-lg-down"></i>断开</span></div><span>拖动节点 · 点选链路</span></div>
+          <div class="nr-map-foot"><div class="nr-legend"><span><i></i>链路</span><span><i class="nr-lg-route"></i>转发路径</span><span><i class="nr-lg-msg"></i>${isRip?'距离向量':'LSA 泛洪'}</span><span><i class="nr-lg-down"></i>断开</span></div>
+            <div class="nr-tools"><button type="button" data-el="quickAdd">＋ 路由器</button><button type="button" data-el="wire" aria-pressed="false">点选连线</button><button type="button" data-el="openEditor">编辑与存档</button></div>
+            <output data-el="wireHint" hidden></output>
+          </div>
         </div>
         <div class="nr-exchange">
           <div><strong data-el="phase"></strong><span data-el="volume"></span></div>
@@ -130,10 +156,19 @@ export function mountRouting(root,{protocol='rip'}={}){
       <div><span class="nr-kicker">FAULT INJECTION</span><h3>链路故障实验</h3><p>先收敛，再断开一条链路，从故障发生处继续单步观察。</p></div>
       <div class="nr-fault-tools"><label class="nr-field">故障链路<select data-el="faultChoice"></select></label><button type="button" class="nr-warn" data-el="inject">${icon('cut')}注入断链</button><button type="button" data-el="clear" hidden>撤销故障</button></div>
       <div data-el="faultNote" class="nr-fault-note" hidden></div>
+      <div class="nr-quiz">
+        <strong data-el="prompt"></strong>
+        <div class="nr-tools" data-el="answers">
+          <button type="button" data-guess="same">路径不变</button>
+          <button type="button" data-guess="detour">改道可达</button>
+          <button type="button" data-guess="lost">不可达</button>
+        </div>
+        <output data-el="feedback"></output>
+      </div>
     </section>
     <div class="nr-bottom">
-      <details class="nr-card nr-edit">
-        <summary><span><span class="nr-kicker">TOPOLOGY EDITOR</span><b>编辑初始拓扑</b></span><span class="nr-reveal">展开 / 收起</span></summary>
+      <details class="nr-card nr-edit" data-el="editor">
+        <summary><span><span class="nr-kicker">TOPOLOGY EDITOR</span><b>编辑初始拓扑与存档</b></span><span class="nr-reveal">展开 / 收起</span></summary>
         <div class="nr-edit-body">
           <p>修改连接会从初始状态重新推演，移动节点只改变布局。</p>
           <div class="nr-edit-row"><label class="nr-field">路由器<select data-el="nodePick"></select></label><button type="button" data-el="addNode">添加路由器</button><button type="button" data-el="delNode">移除路由器</button></div>
@@ -141,7 +176,13 @@ export function mountRouting(root,{protocol='rip'}={}){
           <div class="nr-edit-row"><button type="button" data-el="toggleEdge"></button><button type="button" data-el="delEdge">移除链路</button></div>
           <div class="nr-edit-row"><label class="nr-field">端点一<select data-el="joinA"></select></label><label class="nr-field">端点二<select data-el="joinB"></select></label><button type="button" data-el="addEdge">连接端点</button></div>
           ${isRip?'<label class="nr-check"><input data-el="poison" type="checkbox">启用毒性逆转 <span>（回告给下一跳时通告距离 16）</span></label>':''}
-          <div class="nr-edit-row"><button type="button" data-el="reset">${icon('restart')}还原本场景</button><button data-el="exportNet">保存拓扑</button><label>导入拓扑 <input type="file" style="max-width:160px" data-el="importNet" accept=".json"></label></div>
+          <div class="nr-edit-row"><button type="button" data-el="reset">${icon('restart')}还原本场景</button><button type="button" data-el="blank">新建双节点空图</button></div>
+          <div class="nr-edit-row nr-storage">
+            <label class="nr-field">本机存档<select data-el="slot"></select></label>
+            <button type="button" data-el="save">保存</button><button type="button" data-el="load">载入</button>
+          </div>
+          <div class="nr-edit-row"><button type="button" data-el="exportNet">导出 JSON</button><label>导入拓扑 <input type="file" style="max-width:160px" data-el="importNet" accept=".json"></label></div>
+          <p>保存节点、链路、观察点、目的地、断链及毒性逆转设置。载入后按当前协议重算。</p>
         </div>
       </details>
       <details class="nr-card nr-journal"><summary><span><span class="nr-kicker">EVENT TRACE</span><b>完整事件日志</b></span><span class="nr-reveal">展开 / 收起</span></summary><ol data-el="journal"></ol></details>
@@ -303,6 +344,7 @@ export function mountRouting(root,{protocol='rip'}={}){
         <rect class="nr-node-touch" x="-32" y="-29" width="64" height="59" rx="16"/>
         ${!inTransit()&&receivers.has(n.id)?'<circle class="nr-arrival"/>':''}
         <ellipse class="nr-halo" rx="35" ry="28"/>
+        ${n.id===firstNode?'<ellipse rx="32" ry="26" stroke="#ffcf75" stroke-width="2" fill="none" stroke-dasharray="5 3"/>':''}
         <path class="nr-node-outline" d="M-26 -10a26 12 0 0 1 52 0V9a26 12 0 0 1-52 0Z"/>
         <ellipse class="nr-cap" cy="-10" rx="26" ry="12"/>
         <ellipse cy="-10" rx="25" ry="11" fill="url(#${uid}-sheen)"/>
@@ -312,6 +354,14 @@ export function mountRouting(root,{protocol='rip'}={}){
     }).join('');
     el.drawing.innerHTML=lines+(inTransit()?messageLayer(f,all):'')+nodes;
     prepareMotion();
+  }
+  function resetQuiz(){
+    const active=candidate&&source!==target;
+    el.prompt.textContent=active
+      ?'预测 · 断开 '+candidate+'，重新收敛后 '+source+' → '+target+' 会怎样？'
+      :'选择不同的观察点和目的地，并至少保留一条在线链路，即可预测断链结果。';
+    el.answers.hidden=!active;
+    el.feedback.textContent='';
   }
   function renderChoiceLists(){
     el.scene.value=scene;
@@ -334,6 +384,9 @@ export function mountRouting(root,{protocol='rip'}={}){
     [el.edgePick,el.edgeCost,el.setCost,el.toggleEdge,el.delEdge].forEach(e=>e.disabled=!picked);
     el.toggleEdge.textContent=picked?.up?'设为初始离线':'设为初始在线';
     el.addNode.disabled=top.nodes.length>=8;el.delNode.disabled=top.nodes.length<=2;
+    el.quickAdd.disabled=el.addNode.disabled;
+    el.wire.disabled=edges.length>=14;
+    resetQuiz();
     el.addEdge.disabled=joinA===joinB||edges.some(e=>e.id===linkId(joinA,joinB))||edges.length>=14;
     if(el.poison)el.poison.checked=poison;
     el.count.textContent=top.nodes.length+' 台路由器 · '+edges.length+' 条链路';
@@ -388,6 +441,7 @@ export function mountRouting(root,{protocol='rip'}={}){
     renderJournal();
   }
   function recompute({fault=false}={}){
+    wireMode(false);
     replay.stop();frames=simulate(top,{...(planned?{failureLinkId:planned}:{}),poisonReverse:poison});
     // Both simulators emit rows in the same router/destination order on every step.
     frames.forEach((f,i)=>{
@@ -403,33 +457,118 @@ export function mountRouting(root,{protocol='rip'}={}){
   function edit(msg){custom=true;planned='';notice(msg);recompute()}
   function reset(k=scene){scene=k;top=makeTopology(k);source=scenarios[k].start;target=scenarios[k].target;
     candidate=scenarios[k].fault[proto];linkPick=candidate;nodePick=source;joinA=source;joinB=target;planned='';poison=true;custom=false;notice('');recompute()}
-  function setSource(id){if(!validNode(id))return;source=id;nodePick=id;el.source.value=id;el.nodePick.value=id;render()}
+  function setSource(id){if(!validNode(id))return;source=id;nodePick=id;el.source.value=id;el.nodePick.value=id;resetQuiz();render()}
   function setEdge(id){if(!top.links.some(l=>l.id===id))return;linkPick=id;renderChoiceLists();render();
-    const edge=selectedEdge();if(edge.up){candidate=id;el.faultChoice.value=id}notice('已选链路 '+edge.a+'–'+edge.b+'，可在下方注入故障或编辑。')}
+    const edge=selectedEdge();if(edge.up){candidate=id;el.faultChoice.value=id;resetQuiz()}notice('已选链路 '+edge.a+'–'+edge.b+'，可在下方注入故障或编辑。')}
+  function wireMode(enabled){
+    connecting=enabled;firstNode='';
+    el.wire.setAttribute('aria-pressed',String(enabled));
+    el.wire.textContent=enabled?'取消连线':'点选连线';
+    el.wireHint.hidden=!enabled;
+    el.wireHint.textContent=enabled?'依次点选两台路由器，按 Esc 取消。':'';
+  }
+  function pickRouter(id){
+    if(!connecting)return setSource(id);
+    if(!firstNode){
+      firstNode=id;
+      el.wireHint.textContent='起点 '+id+' · 请选择另一台路由器。';
+      render();
+    }else if(id===firstNode||top.links.some(l=>l.id===linkId(firstNode,id))){
+      el.wireHint.textContent='不能自连或重复连线。请为 '+firstNode+' 选择其他端点。';
+    }else{
+      joinA=firstNode;joinB=id;addEdge();
+    }
+  }
+  listen(el.wire,'click',()=>{wireMode(!connecting);render()});
+  listen(document,'keydown',e=>{if(e.key==='Escape'&&connecting){wireMode(false);render()}});
+  listen(el.quickAdd,'click',()=>el.addNode.click());
+  listen(el.openEditor,'click',()=>{
+    el.editor.open=true;el.editor.querySelector('summary').focus();el.editor.scrollIntoView({block:'nearest'});
+  });
+  listen(el.blank,'click',()=>{
+    if(!confirm('用两个未连接的路由器替换当前拓扑？未保存的修改会丢失。'))return;
+    top={nodes:[{id:'A',x:140,y:150},{id:'B',x:500,y:150}],links:[]};
+    source=nodePick=joinA='A';target=joinB='B';
+    edit('已新建空图，可在画布下方添加路由器和点选连线。');
+    el.map.scrollIntoView({block:'center'});
+  });
+  function snapshot(){
+    return JSON.stringify({...top,experiment:{version:1,source,target,poison,planned}},null,2);
+  }
+  function restore(text){
+    const state=readExperiment(text);
+    top=state.top;source=nodePick=joinA=state.source;target=joinB=state.target;
+    poison=state.poison;planned=state.planned;custom=true;
+    candidate=linkPick=planned||suggestFault();
+    recompute({fault:Boolean(planned)});
+    notice('已载入 '+source+' → '+target+' 的实验，按 '+name+' 重新推演。');
+  }
+  const storageKey=i=>'packetpath.topology.v1.'+i;
+  function listSlots(){
+    const selected=el.slot.value||'1';
+    try{
+      el.slot.innerHTML=['1','2','3'].map(i=>{
+        const text=localStorage.getItem(storageKey(i));
+        let label='空';
+        if(text){
+          try{
+            const item=readExperiment(text);
+            label=item.source+' → '+item.target+' · '+item.top.nodes.length+' 台';
+          }catch{label='无效存档'}
+        }
+        return opt(i,'存档 '+i+' · '+label,selected);
+      }).join('');
+      el.load.disabled=!localStorage.getItem(storageKey(selected));
+    }catch{
+      el.slot.innerHTML=opt('','本机存储不可用','');
+      el.save.disabled=el.load.disabled=true;
+    }
+  }
+  listSlots();
+  listen(el.slot,'change',listSlots);
+  listen(el.save,'click',()=>{
+    try{
+      const key=storageKey(el.slot.value);
+      if(localStorage.getItem(key)&&!confirm('要覆盖存档 '+el.slot.value+' 吗？'))return;
+      localStorage.setItem(key,snapshot());listSlots();notice('已保存到本机存档 '+el.slot.value+'。');
+    }catch{notice('本机存储不可用，请导出 JSON。')}
+  });
+  listen(el.load,'click',()=>{
+    try{restore(localStorage.getItem(storageKey(el.slot.value)))}
+    catch{notice('无法载入该存档，当前拓扑已保留。')}
+  });
   listen(el.exportNet,'click',()=>{
     const a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([JSON.stringify(top)],{type:'application/json'}));
-    a.download='NetLab-'+proto+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+    a.href=URL.createObjectURL(new Blob([snapshot()],{type:'application/json'}));
+    a.download='PacketPath-'+proto+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
   });
   listen(el.importNet,'change',async()=>{
     const f=el.importNet.files[0];if(!f)return;el.importNet.value='';
     try{
       if(f.size>16000)throw Error();
-      const next=parseNetwork(await f.text());if(!alive)return;
-      top=next;source=nodePick=joinA=top.nodes[0].id;target=joinB=top.nodes.at(-1).id;
-      planned='';candidate=linkPick=suggestFault();edit('已载入拓扑，从起点重新推演。');
-    }catch{notice('无法读取拓扑，请使用 NetLab 导出的 JSON。')}
+      const text=await f.text();if(alive)restore(text);
+    }catch{notice('无法读取拓扑，请使用 PacketPath 或 NetLab 导出的 JSON。')}
   });
   listen(el.scene,'change' ,()=>reset(el.scene.value));
   listen(el.reset,'click',()=>reset());listen(el.source,'change',()=>setSource(el.source.value));
-  listen(el.rows,'click',e=>{const t=e.target.closest('[data-dest]');if(t){target=t.dataset.dest;render();el.rows.querySelector('[data-dest="'+target+'"]')?.focus({preventScroll:true})}});
+  listen(el.rows,'click',e=>{const t=e.target.closest('[data-dest]');if(t){target=t.dataset.dest;resetQuiz();render();el.rows.querySelector('[data-dest="'+target+'"]')?.focus({preventScroll:true})}});
   listen(el.prev,'click',()=>go(pos-1));listen(el.next,'click',()=>go(pos+1));
   listen(el.play,'click',replay.toggle);listen(el.rewind,'click',()=>go(0));listen(el.slider,'input',()=>go(Number(el.slider.value)));
   listen(el.bars,'click',e=>{
     const button=e.target.closest('[data-step]');
     if(button){go(Number(button.dataset.step));el.bars.querySelector('[aria-current]')?.focus({preventScroll:true})}
   });
-  listen(el.faultChoice,'change',()=>{candidate=el.faultChoice.value});
+  listen(el.faultChoice,'change',()=>{candidate=el.faultChoice.value;resetQuiz()});
+  listen(el.answers,'click',e=>{
+    const guess=e.target.closest('[data-guess]')?.dataset.guess;
+    if(!guess||!candidate)return;
+    el.inject.click();
+    const outcome=compareFailure(top,frames,source,target,proto);
+    if(!outcome){el.feedback.textContent='未能确认收敛，本次不计分。';return}
+    const correct=outcome.answer===guess;
+    el.feedback.dataset.correct=String(correct);
+    el.feedback.textContent=(correct?'预测正确':'再试一次')+' · 断链前 '+outcome.before+'，收敛后 '+outcome.after+'。回放已定位至断链瞬间。';
+  });
   listen(el.inject,'click',()=>{candidate=el.faultChoice.value;if(!top.links.some(l=>l.up&&l.id===candidate))return;
     planned=candidate;linkPick=candidate;notice('已跳至断链事件，可继续播放或退回故障前。');recompute({fault:true})});
   listen(el.clear,'click',()=>{planned='';notice('已撤销回放中的故障。');recompute()});
@@ -446,10 +585,11 @@ export function mountRouting(root,{protocol='rip'}={}){
     edit('已添加路由器 '+id+'，选择两个端点即可连接。')
   });
   listen(el.delNode,'click',()=>{if(top.nodes.length<=2)return;const old=nodePick;top.nodes=top.nodes.filter(n=>n.id!==old);top.links=top.links.filter(l=>l.a!==old&&l.b!==old);edit('已移除路由器 '+old+' 及相连链路。')});
-  listen(el.addEdge,'click',()=>{
+  function addEdge(){
     if(joinA===joinB||top.links.length>=14||top.links.some(l=>l.id===linkId(joinA,joinB)))return;
     const id=linkId(joinA,joinB);top.links.push({id,a:joinA,b:joinB,cost:1,up:true});linkPick=id;candidate=id;edit('已连接 '+joinA+'–'+joinB+'。')
-  });
+  }
+  listen(el.addEdge,'click',addEdge);
   listen(el.delEdge,'click',()=>{const l=selectedEdge();if(!l)return;top.links=top.links.filter(e=>e!==l);edit('已移除链路 '+l.a+'–'+l.b+'。')});
   listen(el.toggleEdge,'click',()=>{const l=selectedEdge();if(!l)return;l.up=!l.up;edit('已将 '+l.a+'–'+l.b+' 设为初始'+(l.up?'在线':'离线')+'。')});
   listen(el.setCost,'click',()=>{const l=selectedEdge(),cost=Number(el.edgeCost.value);if(!l)return;if(!Number.isInteger(cost)||cost<1||cost>99){el.edgeCost.setCustomValidity('请输入 1 至 99 的整数。');el.edgeCost.reportValidity();return}
@@ -465,12 +605,12 @@ export function mountRouting(root,{protocol='rip'}={}){
     d.moved=true;const n=top.nodes.find(n=>n.id===d.id);n.x=bounded(Math.round(p.x-d.dx),28,612);n.y=bounded(Math.round(p.y-d.dy),30,264);
     drawMap(frame(),traceRoute(top,frame(),source,target,proto))});
   listen(el.map,'pointerup',e=>{if(!drag||drag.pid!==e.pointerId)return;const d=drag;drag=null;ignoreClick=true;
-    if(el.map.hasPointerCapture(e.pointerId))el.map.releasePointerCapture(e.pointerId);if(!d.moved)setSource(d.id);
+    if(el.map.hasPointerCapture(e.pointerId))el.map.releasePointerCapture(e.pointerId);if(!d.moved)pickRouter(d.id);
     queueMicrotask(()=>{ignoreClick=false})});
   listen(el.map,'pointercancel',()=>{drag=null});
   listen(el.map,'click',e=>{if(ignoreClick)return;const l=e.target.closest('[data-link]');if(l)setEdge(l.dataset.link)});
   listen(el.map,'keydown',e=>{const n=e.target.closest('[data-node]'),l=e.target.closest('[data-link]');
-    if((e.key==='Enter'||e.key===' ')&&(n||l)){e.preventDefault();if(n)setSource(n.dataset.node);else setEdge(l.dataset.link);
+    if((e.key==='Enter'||e.key===' ')&&(n||l)){e.preventDefault();if(n)pickRouter(n.dataset.node);else setEdge(l.dataset.link);
       el.map.querySelector(n?'[data-node="'+n.dataset.node+'"]':'[data-link="'+l.dataset.link+'"]')?.focus();return}
     const delta={ArrowLeft:[-8,0],ArrowRight:[8,0],ArrowUp:[0,-8],ArrowDown:[0,8]}[e.key];
     if(!n||!delta)return;e.preventDefault();const obj=top.nodes.find(x=>x.id===n.dataset.node);

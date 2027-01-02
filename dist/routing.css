@@ -39,7 +39,7 @@
 .nl-route .nr-head .nr-kicker,.nl-route .nr-fault .nr-kicker,.nl-route summary .nr-kicker{font-size:.7rem;margin-bottom:3px}
 .nl-route .nr-count{font:500 .8rem/1.4 var(--nr-mono);color:var(--nr-muted);white-space:nowrap}
 .nl-route .nr-graph-wrap{background:#0c1927;border-bottom:1px solid var(--nr-line);position:relative}
-.nl-route .nr-map{display:block;width:100%;height:auto;min-height:186px;max-height:358px;touch-action:pan-y;background:radial-gradient(ellipse at 34% 40%,rgba(26,95,91,.12),transparent 66%);overflow:visible;user-select:none}
+.nl-route .nr-map{display:block;width:100%;height:auto;min-height:186px;max-height:358px;touch-action:pan-y;background:radial-gradient(ellipse at 34% 40%,rgba(26, 51, 95,.12),transparent 66%);overflow:visible;user-select:none}
 .nl-route .nr-map .nr-node{cursor:grab;touch-action:none}
 .nl-route .nr-map .nr-node:active{cursor:grabbing}
 .nl-route .nr-edge{cursor:pointer}
@@ -206,4 +206,20 @@
   .nr-message text {font-size:16px;transform:translateY(1px)}
   .nr-exchange {padding:8px 10px}
   .nr-exchange span,.nr-exchange p {font-size:.76rem}
+}
+
+/* Canvas actions, prediction feedback and browser-local snapshots. */
+.nl-route .nr-tools{display:flex;gap:6px;flex-wrap:wrap}
+.nl-route .nr-tools button{font-size:.84rem;min-height:34px;padding:6px 10px}
+.nl-route .nr-tools [aria-pressed=true]{color:var(--nr-warm);border-color:currentColor;background:#312a24}
+.nl-route .nr-map-foot output{flex-basis:100%;color:var(--nr-warm)}
+.nl-route .nr-quiz{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;border-top:1px solid #53404b;padding-top:12px;flex-basis:100%;font-size:.94rem}
+.nl-route .nr-quiz output:not(:empty){flex-basis:100%;color:var(--nr-warm);font-variant-numeric:tabular-nums}
+.nl-route .nr-quiz output[data-correct=true]{color:var(--nr-mint)}
+.nl-route .nr-storage{border-top:1px solid var(--nr-line);padding-top:12px}
+.nl-route .nr-storage + div{margin-bottom:10px}
+.nl-route .nr-storage select{max-width:100%}
+@media(max-width:620px){
+  .nl-route .nr-tools button{padding:6px 8px;min-height:40px}
+  .nl-route .nr-quiz{font-size:.88rem}
 }

@@ -1,6 +1,6 @@
 {
-  "name": "NetLab · 交互式计算机网络实验室",
-  "short_name": "NetLab",
+  "name": "PacketPath · 网络路径推演",
+  "short_name": "PacketPath",
   "description": "可逐步回放的计算机网络教学实验室：RIP、OSPF、TCP、数据包转发、CIDR 子网与最长前缀匹配。",
   "start_url": "./",
   "scope": "./",

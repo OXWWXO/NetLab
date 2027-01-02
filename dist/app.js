@@ -123,7 +123,7 @@ function init() {
       const index = Object.keys(LABS).indexOf(key);
       $('nl-number').textContent = 'LAB ' + String(index + 1).padStart(2, '0');
       describe($('nl-desc'), lab.desc, concepts[key]);
-      document.title = lab.title+' · NetLab';
+      document.title = lab.title+' · PacketPath';
       for (const [id,val] of Object.entries({'nl-domain':lab.domain,'nl-layer':lab.layer,'nl-title':lab.title,'nl-metric-label':lab.metricLabel,'nl-metric':lab.metric})) $(id).textContent = val;
       links.forEach(a=>{ if(a.dataset.lab===key)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current'); });
       if(guide.open) guide.close();
@@ -140,7 +140,15 @@ function init() {
       box.append(title,p,btn);host.replaceChildren(box);
     }
   });
+  const modules = Object.keys(LABS);
+  const nextModule = () => modules[(modules.indexOf(current) + 1) % modules.length];
+  $('next-module').addEventListener('click', () => {
+    guide.close();
+    location.hash = nextModule();
+    $('nl-main').focus();
+  });
   $('nl-guide-open').addEventListener('click',()=>{
+    $('next-module').textContent = '下一实验 · ' + LABS[nextModule()].title + ' →';
     const lab=LABS[current];$('nl-guide-title').textContent=lab.title;$('nl-guide-question').textContent=lab.question;
     $('nl-guide-steps').replaceChildren(...lab.steps.map(step=>{const li=document.createElement('li');li.textContent=step;return li;}));
     $('nl-guide-limit').textContent=lab.limit;

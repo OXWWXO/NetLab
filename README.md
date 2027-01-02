@@ -1,10 +1,10 @@
-<h1 align="center"><a href="https://oxwwxo.github.io/NetLab/"><img src="docs/cover.svg" width="100%" alt="NetLab · 交互式计算机网络实验室"></a></h1>
+<h1 align="center"><a href="https://oxwwxo.github.io/NetLab/"><img src="docs/cover.webp" width="100%" alt="PacketPath · 交互式计算机网络实验室"></a></h1>
 
 [![NetLab tests](https://github.com/OXWWXO/NetLab/actions/workflows/test.yml/badge.svg)](https://github.com/OXWWXO/NetLab/actions/workflows/test.yml)
 [![Publish NetLab](https://github.com/OXWWXO/NetLab/actions/workflows/pages.yml/badge.svg)](https://github.com/OXWWXO/NetLab/actions/workflows/pages.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**[在线体验 NetLab](https://oxwwxo.github.io/NetLab/)** · 无需安装，打开即可开始实验（配套：[CS408 Lab](https://github.com/OXWWXO/cs408-lab) · [Math Lab](https://github.com/OXWWXO/math-lab) · [NetScope](https://github.com/OXWWXO/netscope) · [全部项目 ↗](https://oxwwxo.github.io/)）。
+**[在线体验 PacketPath](https://oxwwxo.github.io/NetLab/)** · 无需安装，打开即可开始实验（配套：[CS408 Lab](https://github.com/OXWWXO/cs408-lab) · [Math Lab](https://github.com/OXWWXO/math-lab) · [NetScope](https://github.com/OXWWXO/netscope) · [全部项目 ↗](https://oxwwxo.github.io/)）。
 
 在浏览器里搭网络、改链路、制造丢包，再把过程逐帧倒回去看。面向计算机网络入门与 408 复习，界面为简体中文。
 
@@ -12,11 +12,28 @@
 
 **技术栈：** 原生 HTML / CSS / JavaScript ES Modules；无需构建、后端、账号、AI API 或运行时第三方依赖。加载页面后，所有拓扑与事件都在浏览器内计算；它不探测本机网络，也不发送真实的协议报文。
 
+> **上手试试**　在右上角打开「实验手册」，按步骤完成当前练习后，可直接进入下一个模块。六个模块按目录顺序循环。
+
+**[打开路由沙盘 ↗](https://oxwwxo.github.io/NetLab/#rip)**　·　[浏览全部作品](https://oxwwxo.github.io/)
+
+<details>
+<summary>查看 PacketPath 实际界面</summary>
+
+[![PacketPath 实机截图](docs/interface.webp)](https://oxwwxo.github.io/NetLab/#rip)
+
+</details>
+
 ## 断开一条链路，观察路由怎样恢复
 
-![NetLab 的 15 秒操作演示](docs/demo.gif)
+![PacketPath 的 15 秒操作演示](docs/demo.gif)
 
-在 RIP 或 OSPF 的「编辑初始拓扑」中保存 JSON，把文件交给同学即可重建节点、坐标、链路代价及通断状态。导入会检查节点、重复边及代价范围，随后重新计算。回放位置与临时故障不写入文件。
+### 自由搭建与断链预测
+
+1. 在 RIP 或 OSPF 画布下方打开「编辑与存档」，选择「新建双节点空图」，或直接修改当前场景。用「＋ 路由器」添加节点，选择「点选连线」后依次点击两个端点。每次连接创建一条代价为 1 的链路，按 Esc 可取消。支持 2–8 台路由器、最多 14 条链路。
+2. 点选路由器作为观察点，在路由表中选择目的地。选定一条在线链路后，预测断链后路径不变、改道可达或不可达。程序用当前协议实际推演，对比断链前与重新收敛后的完整路径，并将回放定位到断链瞬间。若有多条等价路径，以当前算法选出的那一条为准。
+3. 在「编辑与存档」中选择三个本机存档位之一保存。存档保留节点位置、链路代价与通断、观察点、目的地、注入的断链和 RIP 毒性逆转设置。载入时使用当前协议重算，不保留原回放进度。
+
+本机存档仅在当前浏览器及站点可见。可用「导出 JSON」跨设备分享或备份，导入时会检查节点、重复边、代价范围和实验参数。兼容 NetLab 旧拓扑文件，旧文件默认观察首个节点到末个节点，不注入故障。
 
 在 TCP 页下方选择丢包轮次与信号，预测慢启动阈值并提交。独立模型覆盖 18 个 RTT，假设在途量等于窗口，快速恢复合为一轮。第 9 轮丢包前窗口为 12 MSS，超时后回到 1 MSS，快速恢复结束时为 6 MSS。上方逐包回放仍采用固定接收窗口。
 
@@ -77,7 +94,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 - **数据包：** 预设 IPv4 以太网和路由，不含 NAT、IPv6、真实抓包或交换机学习；ICMP 回显应答/差错报文是新生成的数据报，不是原请求原路“倒放”。
 - **CIDR：** 32 位 IPv4 无类别编址；传统子网的可用地址数为 2^(32−前缀长度)−2（适用于 /0–/30 的计算模型，不代表所有地址都可实际分配）。/31 只在点到点链路场景下使用两个端点地址；/32 表示单地址，通常用于主机路由。
 - **最长前缀匹配：** 对已安装的转发表逐条比较匹配位数，不模拟产生路由的控制平面；表中的度量值仅用于示意，规范化后的前缀必须唯一。实际相同前缀的路由优选可能考虑管理距离、度量值或等价多路径，不按路由表顺序决定真实设备最终转发行为。
-- 切换路由协议可沿用当前编辑后的拓扑；刷新会重新开始，可通过 JSON 手动恢复初始拓扑。
+- 切换路由协议可沿用当前编辑后的拓扑。刷新会重新开始，可从本机存档或 JSON 恢复实验。
 
 ## 项目结构
 

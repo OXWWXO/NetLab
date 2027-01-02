@@ -47,7 +47,7 @@
 .lpm-lab .lpm-equation{color:#a9ecd7;background:#163330;border:1px solid #2b5e59;border-radius:7px;padding:9px 10px;font:.88rem/1.6 var(--nl-mono,monospace);overflow-wrap:anywhere;margin:10px 0 0}
 .lpm-lab .lpm-equation[data-matches=false]{background:#34282a;border-color:#71554e;color:#ffbaa4}
 .lpm-lab .lpm-step-explain{font-size:.94rem;color:#cbdce6;margin:8px 0 0;min-height:1.3em}
-.lpm-lab .lpm-result{background:linear-gradient(145deg,#18363c,#142232 65%);display:flex;flex-direction:column}
+.lpm-lab .lpm-result{background:linear-gradient(145deg,#18253c,#142232 65%);display:flex;flex-direction:column}
 .lpm-lab .lpm-winner{display:block;font:700 clamp(1.12rem,1.8vw,1.64rem)/1.4 var(--nl-mono,monospace);color:var(--lp-teal);letter-spacing:-.035em;overflow-wrap:anywhere;margin:14px 0 6px}
 .lpm-lab .lpm-result[data-kind=result][data-has-match=false]{background:linear-gradient(145deg,#392a31,#192331 65%);border-color:#75564f}
 .lpm-lab .lpm-result[data-kind=result][data-has-match=false] .lpm-winner{color:var(--lp-warn)}
